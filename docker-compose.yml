@@ -1,0 +1,15 @@
+# Label Press. Start: docker compose up -d   Then open http://127.0.0.1:8737
+name: label-press
+
+services:
+  label-press:
+    build: .
+    image: label-press
+    container_name: label-press
+    restart: unless-stopped
+    ports:
+      # This computer only. The port must stay 8737: the Shopify connection depends on it.
+      - "127.0.0.1:8737:8737"
+    volumes:
+      # Designs, settings and the Shopify connection. Copy this folder to back up.
+      - ./data:/data

@@ -1,0 +1,10 @@
+data/
+dev/
+docs/
+pi/
+*.md
+*.log
+*_test.go
+.git*
+docker-compose.yml
+LICENSE

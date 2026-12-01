@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label Press</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout idea: a packing-bench tool. Top bar with four work areas; each area is a
+   two-column bench (list on the left, label proofs on the right) that stacks on narrow screens. */
+:root{
+  --paper:#eceeeb; --surface:#ffffff; --ink:#17211e; --muted:#5b6964; --line:#d2d8d4;
+  --accent:#0c6b58; --accent-ink:#ffffff; --soft:#dfece8;
+  --good:#1f7a3d; --warn:#a85508; --bad:#b3261e;
+  --ui:"Schibsted Grotesk","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#131917; --surface:#1c2421; --ink:#e7ece9; --muted:#9aa8a2; --line:#33403b;
+    --accent:#4fc2a8; --accent-ink:#06231c; --soft:#22352f;
+    --good:#6fd08c; --warn:#f0a44b; --bad:#f2867f; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#131917; --surface:#1c2421; --ink:#e7ece9; --muted:#9aa8a2; --line:#33403b;
+  --accent:#4fc2a8; --accent-ink:#06231c; --soft:#22352f;
+  --good:#6fd08c; --warn:#f0a44b; --bad:#f2867f; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{background:var(--paper);color:var(--ink);font:15px/1.45 var(--ui)}
+button,input,select,textarea{font:inherit;color:inherit}
+header.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.brand{font-weight:700;letter-spacing:.01em;display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+.brand i{display:inline-block;width:18px;height:24px;border:2px solid var(--ink);border-radius:3px;position:relative}
+.brand i::after{content:"";position:absolute;left:3px;right:3px;top:5px;height:2px;background:var(--ink);box-shadow:0 5px 0 var(--ink),0 10px 0 var(--accent)}
+.brand img{display:block;max-height:32px;max-width:220px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{padding:6px 12px;border-radius:6px;text-decoration:none;color:var(--muted);font-weight:600}
+nav a[aria-current="page"]{background:var(--soft);color:var(--ink)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,.box:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.save{margin-left:auto;color:var(--muted);font-size:13px}
+main{padding:20px;max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:20px;margin:0;text-wrap:balance}
+h2{font-size:15px;margin:0}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row.end{align-items:flex-end}
+.col{display:flex;flex-direction:column;gap:10px}
+.grow{flex:1 1 auto}
+.bench{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.bench{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+button{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:7px 12px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.danger{color:var(--bad)}
+button.ghost{border-color:transparent;padding:4px 8px}
+.bad-text{color:var(--bad)}
+a.btn{display:inline-block;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:7px 12px;font-weight:600;color:var(--ink);text-decoration:none}
+button:disabled{opacity:.5;cursor:default}
+textarea{resize:vertical;display:block}
+input[type=text],input[type=password],input[type=number],input[type=date],select,textarea{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:6px 8px;min-width:0;max-width:100%}
+input[type=number]{width:84px}
+label.f,div.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);font-weight:600;min-width:0}
+label.f>*,div.f>*{font-size:15px;color:var(--ink);font-weight:400}
+.slot{display:flex;gap:2px;align-items:center;min-width:0}
+.slot select{flex:1;min-width:0}
+.slot .gap{width:28px;flex:none}
+.slots{display:flex;flex-direction:column;gap:6px;min-width:0}
+.note{border-left:3px solid var(--line);padding:6px 10px;color:var(--muted);font-size:13px}
+.note.warn{border-color:var(--warn);color:var(--ink)}
+.note.bad{border-color:var(--bad);color:var(--ink)}
+.note.good{border-color:var(--good);color:var(--ink)}
+/* Orders on the Print tab, as rows (a table) or as tiles (cards). The switch between them is .seg. */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:none;padding:7px 9px;line-height:0;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--soft);color:var(--ink)}
+.seg button:focus-visible{outline-offset:-2px}
+button.sm{font-size:13px;padding:4px 9px;white-space:nowrap}
+.onum{font-family:var(--mono);font-size:14px;font-weight:700}
+.qty{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.qty.many{color:var(--ink);font-weight:700}
+.otable-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.otable{display:grid;min-width:100%;font-size:14px}
+.oh{position:relative;display:flex;align-items:center;min-width:0;padding:0 10px;height:34px;background:var(--paper);font-size:12px;font-weight:700;color:var(--muted)}
+.oh button.osort{display:flex;align-items:center;gap:3px;min-width:0;border:0;background:none;padding:4px 0;font:inherit;color:inherit;line-height:1}
+.oh button.osort:hover,.oh[data-sorted] button.osort{color:var(--ink)}
+.oh button.osort span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ogrip{position:absolute;top:0;bottom:0;right:-5px;width:11px;cursor:col-resize;z-index:1;touch-action:none}
+.ogrip::after{content:"";position:absolute;top:8px;bottom:8px;left:5px;width:1px;background:var(--line)}
+.ogrip:hover::after,.ogrip.on::after{top:0;bottom:0;left:4px;width:3px;background:var(--accent)}
+.oc{min-width:0;padding:12px 10px 8px;border-top:1px solid var(--line)}
+.oc.off{opacity:.55}
+.oc .l1{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.oc .l1>span,.oc .l1>div{min-width:0;overflow-wrap:anywhere}
+.oc .l2{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.oc.item{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-content:start}
+.oc.item .l2{grid-column:2}
+.oc.pick{padding-top:6px}
+.oc.sub{border-top:0;padding-top:10px}
+.oc.pick.sub{padding-top:4px}
+.oc.pills{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center;align-content:flex-start;padding-top:10px}
+.oc.pills button{margin:-3px 0}
+.oc.acts{display:flex;gap:2px;align-items:flex-start;justify-content:flex-end;padding:8px 6px}
+.oc select{width:100%;padding:5px 6px}
+label.oc{cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.tile.off .thead>:not(input),.tile.off .tmeta>:not(.done),.tile.off .titems{opacity:.55}
+.thead{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:12px 14px 0;cursor:pointer}
+.thead .who{flex:1 1 100%;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.who span{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.tmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 14px 12px}
+.titems{display:flex;flex-direction:column;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.titem{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px}
+.titem>:not(.qty){grid-column:2;min-width:0;overflow-wrap:anywhere}
+.titem .slots{margin-top:6px}
+.tbox{margin-top:8px}
+.tbox select{width:100%}
+.tfoot{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:auto;padding:8px 10px;border-top:1px solid var(--line)}
+.tfoot .sm:not(.ghost){margin-left:auto}
+.pill{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.pill.warn{color:var(--warn);border-color:var(--warn)}
+.track{overflow-wrap:anywhere}
+.pill.done{color:var(--good);border-color:var(--good)}
+.pill.sample{color:var(--warn);border-color:var(--warn)}
+.proofs{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.proof{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);max-width:100%}
+.proof .cap{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rtable{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) auto auto;gap:8px 18px;align-items:baseline}
+.rtable .hd{font-size:12px;font-weight:700;color:var(--muted)}
+.rtable .n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.rtable .sum{font-weight:700;border-top:1px solid var(--line);padding-top:8px;align-self:stretch}
+canvas.label{background:#fff;border:1px solid var(--line);border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.12);max-width:100%;height:auto}
+.dpick{flex:1 1 220px;min-width:0}
+.dpick select{width:100%;max-width:380px}
+.stagewrap{overflow:auto;padding:4px}
+.stage{position:relative;display:inline-block;line-height:0;touch-action:none}
+.stage canvas{border-radius:2px}
+.box{position:absolute;border:1px dashed transparent;cursor:move;border-radius:2px}
+.box:hover{border-color:var(--muted)}
+.box.sel{border:1.5px solid #0c8f74;background:rgba(12,143,116,.08)}
+.itemrow{display:flex;gap:2px;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--surface);padding-right:4px}
+.itemrow[data-on="true"]{border-color:var(--accent);background:var(--soft)}
+.itemrow .pick{flex:1 1 auto;min-width:0;display:flex;gap:8px;align-items:center;border:0;background:none;padding:6px 8px;text-align:left;font-weight:400}
+.itemrow .pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:13px}
+.itemrow img{width:26px;height:26px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:3px;flex:none}
+/* The Print button on the Print tab and the short list it opens: what can print for the ticked orders, each with a tick. */
+button.quiet{border-color:transparent;background:none;display:inline-flex;align-items:center;gap:6px}
+button.quiet:hover{border-color:var(--line)}
+.pwrap{position:relative}
+.pwrap>button{display:inline-flex;align-items:center;gap:8px;padding-left:16px}
+.pmenu{position:absolute;top:calc(100% + 6px);right:0;z-index:4;width:264px;max-width:calc(100vw - 40px);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.16);display:flex;flex-direction:column;gap:2px}
+.pm-row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:6px;font-weight:600;cursor:pointer}
+.pm-row:hover{background:var(--soft)}
+.pm-row.off{opacity:.5;cursor:default}
+.pm-row.off:hover{background:none}
+.pm-row input{accent-color:var(--accent);width:16px;height:16px;margin:0;flex:none}
+.pm-foot{display:flex;gap:8px;align-items:center;margin-top:6px;padding:8px 4px 2px;border-top:1px solid var(--line)}
+button.icon{border-color:transparent;background:none;padding:5px;line-height:0;color:var(--muted);flex:none}
+button.icon:hover{color:var(--ink);border-color:var(--line)}
+button.icon.danger:hover{color:var(--bad)}
+.props{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.props>*{grid-column:span 2}
+.props .wide{grid-column:1/-1}
+.props .w4{grid-column:span 4}
+.props select,.props input[type=text],.props input[type=number],.props textarea{width:100%}
+.checks{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.itemrow[draggable="true"]{cursor:grab}
+.itemrow.dragging{opacity:.45}
+.itemrow.hid .pick{opacity:.45}
+.itemrow.drop-before{box-shadow:0 -3px 0 var(--accent)}
+.itemrow.drop-after{box-shadow:0 3px 0 var(--accent)}
+.grip{color:var(--muted);line-height:0;padding-left:8px;flex:none}
+.handle{display:none;position:absolute;right:-7px;bottom:-7px;width:13px;height:13px;background:#0c8f74;border:2px solid #fff;border-radius:3px;cursor:nwse-resize}
+.box.sel .handle{display:block}
+.handle.e{bottom:auto;top:calc(50% - 7px);cursor:ew-resize}
+.box.hl .handle{right:auto;left:-7px}
+.box.hl .handle.se{cursor:nesw-resize}
+dialog.confirm{border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:18px;max-width:380px}
+dialog.confirm::backdrop{background:rgba(0,0,0,.35)}
+body.locked .bar{display:none}
+.lock{max-width:340px;margin:14vh auto 0}
+dialog.sheet{width:min(600px,92vw);max-width:none;max-height:88vh;overflow:auto}
+dialog.wide{width:min(1000px,94vw)}
+dialog.wide h3{margin:14px 0 8px;font-size:14px}
+.textrow{display:flex;gap:4px;align-items:flex-start}
+.textrow textarea{flex:1 1 auto;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips button{font-family:var(--mono);font-size:12px;padding:2px 7px;font-weight:500}
+.rule{display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,.7fr) minmax(0,1.1fr) auto;gap:8px;align-items:end;padding:8px 0;border-top:1px solid var(--line)}
+.rule.tall{align-items:start}
+.rule.tall>.row{margin-top:19px}
+@media (max-width:720px){.rule{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rule.tall>.row{margin-top:0}}
+.num{font-family:var(--mono);color:var(--muted);align-self:center}
+ol.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px}
+code.copy{font-family:var(--mono);font-size:12.5px;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:4px 8px;overflow-wrap:anywhere;user-select:all}
+a{color:var(--accent)}
+@media (prefers-reduced-motion:no-preference){button{transition:border-color .12s}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" id="brand" href="#print"><i aria-hidden="true"></i>Label Press</a>
+  <script>
+  // The roaster's own logo, remembered from the last visit, so the bar does not show Label Press first and then change.
+  try{ var logo=JSON.parse(localStorage.getItem('tlp:logo')||'""'); if(/^[A-Za-z0-9_-]+$/.test(logo)) document.getElementById('brand').innerHTML='<img src="/_blob/'+logo+'" alt="Logo">'; }catch(e){}
+  </script>
+  <nav id="nav" aria-label="Work areas">
+    <a href="#print">Print</a><a href="#designs">Labels</a><a href="#slips">Packing slips</a><a href="#products">Products</a><a href="#setup">Setup</a>
+  </nav>
+  <div class="save" id="save" role="status"></div>
+</header>
+<main id="view"><p class="muted">Loading your designs…</p></main>
+
+<script type="module">
+// ---------- helpers ----------
+function h(tag, attrs, ...kids){
+  const e=document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){
+    if(v==null||v===false) continue;
+    if(k==='class') e.className=v;
+    else if(k==='text') e.textContent=v;
+    else if(k.startsWith('on')) e.addEventListener(k.slice(2),v);
+    else if(k==='value'||k==='checked'||k==='disabled') e[k]=v;
+    else e.setAttribute(k,v===true?'':v);
+  }
+  for(const c of kids.flat(Infinity)){ if(c==null||c===false) continue; e.append(c.nodeType?c:document.createTextNode(String(c))); }
+  return e;
+}
+function sel(options, value, onchange, attrs){
+  const s=h('select',{...attrs,onchange:e=>onchange(e.target.value)}, options.map(o=>h('option',{value:o[0],text:o[1]})));
+  s.value=value??''; if(s.selectedIndex<0 && options.length){ s.append(h('option',{value:value,text:'(missing)'})); s.value=value; }
+  return s;
+}
+function field(label, control){ return h('label',{class:'f'}, label, control); }
+const ICONS={grip:'<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',plus:'<path d="M12 5v14M5 12h14"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff:'<path d="M3 3l18 18M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4M6.6 6.6C3.6 8.5 2 12 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  rows:'<path d="M4 6h16M4 12h16M4 18h16"/>',tiles:'<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>',
+  out:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',up:'<path d="M6 15l6-6 6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',
+  print:'<path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/>',
+  reload:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>',
+  undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'};
+const iconSvg=(name,size=16)=>'<svg viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[name]+'</svg>';
+function iconBtn(name,label,onclick,cls){
+  const b=h('button',{class:'icon'+(cls?' '+cls:''),'aria-label':label,title:label,onclick});
+  b.innerHTML=iconSvg(name);
+  return b;
+}
+// Every removal asks first.
+// byKey: it was asked for from the keyboard, so Remove is ready for Return and Escape cancels.
+const confirmRemove=(text,onYes,byKey)=>confirmAsk(text,'Remove','danger',onYes,byKey);
+// Asks before doing something that cannot be taken back. yesLabel is the button that goes ahead.
+function confirmAsk(text,yesLabel,yesClass,onYes,byKey){
+  const yes=h('button',{class:yesClass,onclick:()=>{ dlg.close(); onYes(); }},yesLabel);
+  const dlg=h('dialog',{class:'confirm'},h('p',{text}),h('div',{class:'row',style:'justify-content:flex-end;margin-top:14px'},
+    h('button',{onclick:()=>dlg.close()},'Cancel'),yes));
+  dlg.addEventListener('close',()=>dlg.remove()); document.body.append(dlg); dlg.showModal(); if(byKey) yes.focus();
+}
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const LS={ get(k,d){ try{ const v=localStorage.getItem('tlp:'+k); return v?JSON.parse(v):d; }catch{ return d; } },
+           set(k,v){ try{ localStorage.setItem('tlp:'+k,JSON.stringify(v)); return true; }catch{ return false; } } };
+async function api(method,path,body,type){
+  const opt={method,headers:{}};
+  if(body!==undefined){ if(body instanceof Uint8Array||body instanceof Blob){ opt.body=body; opt.headers['Content-Type']=type||body.type||'application/octet-stream'; } else { opt.body=JSON.stringify(body); opt.headers['Content-Type']='application/json'; } }
+  let r; try{ r=await fetch(path,opt); }catch{ throw {code:'local',message:'Label Press is not running. Start it in Docker, then reload this page.'}; }
+  const j=await r.json().catch(()=>({}));
+  // Refused for want of the password, or a status that says the app is locked: either way, up goes the password screen.
+  if(r.status===401||j.locked===true){ lock(); throw {code:'locked',message:j.error||'Sign in to Label Press.'}; }
+  if(!r.ok) throw {code:'local',message:j.error||('Request failed ('+r.status+')')}; return j;
+}
+// The password screen. It takes the place of everything when Label Press has a password and this browser has not given it.
+function lock(){
+  if(document.body.classList.contains('locked')) return;
+  document.body.classList.add('locked'); state.ready=false;
+  const note=h('div',{class:'note bad',hidden:true,role:'alert'});
+  const pw=h('input',{type:'password',id:'lock-password',autocomplete:'current-password'});
+  const go=h('button',{class:'primary',id:'lock-go',type:'submit'},'Sign in');
+  view.replaceChildren(h('form',{class:'panel lock',onsubmit:async e=>{ e.preventDefault(); note.hidden=true; go.disabled=true;
+    try{ await api('POST','/api/session',{password:pw.value}); location.reload(); }
+    catch(err){ note.textContent=(err&&err.message)||'Could not sign in.'; note.hidden=false; go.disabled=false; pw.select(); } }},
+    h('h1',{},'Label Press'),field('Password',pw),note,h('div',{class:'row'},go)));
+  pw.focus();
+}
+// Storage, artwork, Shopify and network printing all go through the small program in the Label Press container.
+const localDb={
+  doc:p=>({ get:async()=>{ const r=await api('GET','/api/doc/'+p); return {id:p.split('/').pop(),exists:!!r.exists,data:()=>r.data}; }, set:b=>api('PUT','/api/doc/'+p,b), delete:()=>api('DELETE','/api/doc/'+p) }),
+  collection:c=>{ const q={ orderBy:()=>q, limit:()=>q, get:async()=>{ const r=await api('GET','/api/col/'+c); return {docs:r.docs.map(d=>({id:d.id,exists:true,data:()=>d.data}))}; } }; return q; },
+};
+const localAssets={ upload:f=>api('POST','/api/art',f,f.type), delete:id=>api('DELETE','/api/art/'+id) };
+const localShopify={ callTool:async(_s,_t,input)=>{
+  const r=await api('POST','/api/shopify',{query:input.query,variables:{...input.variables,first:input.first,after:input.after||null}});
+  if(r.errors&&r.errors.length) throw {code:'local',message:r.errors.map(e=>e.message).join('; ')};
+  return {payload:r};
+} };
+const trimNum=n=>String(+(+n).toFixed(3));
+const view=document.getElementById('view'), saveEl=document.getElementById('save');
+
+// ---------- constants ----------
+// Label fonts, grouped for the Font list. Helvetica and Georgia are already on the computer;
+// every other one loads from Google Fonts the first time a label uses it.
+const SYSTEM_FONTS={Helvetica:'"Helvetica Neue",Helvetica,Arial,sans-serif',Georgia:'Georgia,"Times New Roman",serif'};
+const FONT_GROUPS=[
+  {name:'Sans',fallback:'sans-serif',fonts:['Helvetica','Archivo','Barlow','Cabin','DM Sans','Figtree','Inter','Josefin Sans','Jost','Karla','Lato','Lexend','Manrope','Montserrat','Mulish','Nunito','Open Sans','Outfit','Poppins','Quicksand','Raleway','Roboto','Rubik','Source Sans 3','Work Sans']},
+  {name:'Narrow',fallback:'sans-serif',fonts:['Anton','Antonio','Archivo Narrow','Barlow Condensed','Bebas Neue','Big Shoulders Display','Fjalla One','League Gothic','Oswald','Pathway Gothic One','Roboto Condensed','Saira Condensed','Sofia Sans Extra Condensed','Teko']},
+  {name:'Serif',fallback:'serif',fonts:['Georgia','Abril Fatface','Bitter','Bodoni Moda','Cardo','Cinzel','Cormorant Garamond','Crimson Text','DM Serif Display','EB Garamond','Fraunces','Libre Baskerville','Libre Caslon Text','Lora','Marcellus','Merriweather','Old Standard TT','Playfair Display','Prata','Source Serif 4','Spectral','Vollkorn','Yeseva One']},
+  {name:'Slab',fallback:'serif',fonts:['Alfa Slab One','Arvo','Bree Serif','Crete Round','Josefin Slab','Patua One','Roboto Slab','Rokkitt','Slabo 27px','Ultra','Zilla Slab']},
+  {name:'Typewriter',fallback:'monospace',fonts:['Anonymous Pro','Courier Prime','Cutive Mono','IBM Plex Mono','Inconsolata','JetBrains Mono','Roboto Mono','Share Tech Mono','Space Mono','Special Elite','VT323']},
+  {name:'Handwriting',fallback:'cursive',fonts:['Alex Brush','Allura','Amatic SC','Architects Daughter','Caveat','Cookie','Courgette','Covered By Your Grace','Dancing Script','Gloria Hallelujah','Great Vibes','Handlee','Homemade Apple','Indie Flower','Just Another Hand','Kalam','Kaushan Script','Lobster','Marck Script','Nothing You Could Do','Pacifico','Parisienne','Patrick Hand','Permanent Marker','Reenie Beanie','Rock Salt','Sacramento','Satisfy','Shadows Into Light','Yellowtail']},
+  {name:'Display',fallback:'sans-serif',fonts:['Allerta Stencil','Bangers','Black Ops One','Bowlby One','Bungee','Cabin Sketch','Chewy','Ewert','Fascinate','Fredericka the Great','Fredoka','Germania One','Graduate','Holtwood One SC','Lilita One','Limelight','Londrina Sketch','Londrina Solid','Luckiest Guy','Monoton','Passion One','Paytone One','Pirata One','Poiret One','Racing Sans One','Righteous','Rubik Mono One','Russo One','Rye','Saira Stencil One','Sancreek','Shrikhand','Smokum','Special Gothic Expanded One','Staatliches','Stardos Stencil','Stint Ultra Expanded','Titan One','UnifrakturCook','Vast Shadow']},
+];
+const FONTS=FONT_GROUPS.flatMap(g=>g.fonts.map(n=>[n,SYSTEM_FONTS[n]||'"'+n+'",'+g.fallback]));
+for(const g of FONT_GROUPS) document.head.append(h('link',{rel:'stylesheet',href:'https://fonts.googleapis.com/css2?'+g.fonts.filter(n=>!SYSTEM_FONTS[n]).map(n=>'family='+encodeURIComponent(n).replace(/%20/g,'+')+':ital,wght@0,400;0,700;1,400;1,700').join('&')+'&display=swap'}));
+const TOKENS=['customer','first_name','recipient','recipient_first','order','product','product_short','variant','now','method','method_name','bag','city','note','plan','delivery'];
+const SLIP_TOKENS=['order','order_date','customer','first_name','recipient','recipient_first','address','city','items','checklist','item_count','note','plan','delivery','method','method_name','now'];
+// Which orders a text, image, shape or QR code prints on (its "Print on" choice, kept as `when`). On a label it goes
+// by the bag's own item, so a one-time bag in a subscriber's order is still a one-time purchase.
+const WHENS=[['','Every order'],['sub','Subscriptions'],['first','First subscription order'],['renew','Subscription renewals'],['once','One-time purchases']];
+const SUB_LEAD='Subscription: '; // {delivery} prints as "Subscription: Every 2 months", and as nothing on a one-time purchase
+// {recipient_first}: the first name of whoever the order goes to. Shopify's own first name for the ship-to address, else the
+// first word of that name; an order with no ship-to name (a pickup) goes to the customer, so it is the customer's.
+const firstOf=o=>o.recipientFirst||(o.recipient||'').trim().split(/\s+/)[0]||o.first||(o.customer||'').trim().split(/\s+/)[0]||'';
+const whenTag=x=>x.when?' · '+((WHENS.find(w=>w[0]===x.when)||[])[1]||''):''; // shown after its name in the editor's list
+const printsOn=(x,d)=>!x.when||d.__all||(x.when==='sub'?!!d.__sub:x.when==='first'?!!d.__first:x.when==='renew'?!!d.__sub&&!d.__first:x.when==='once'?!d.__sub:true);
+// A roast sheet (the What to roast list as something to print) has words for the whole run, and words for one
+// coffee, which are filled in inside a text set to repeat for each coffee. {box} is a box to tick.
+const ROAST_TOKENS=['now','orders','loss','total_green','total_roasted','total_bags','not_counted'];
+const ROAST_ROW_TOKENS=['box','coffee','coffee_short','bags','bag_count','green','roasted'];
+// A line that starts with CHECK gets an empty box drawn in front of it, to tick off by hand. When such a
+// line wraps, the rest of it starts with HANG so it lines up under the words instead of under the box.
+const CHECK='\u2610 ', HANG='\ue000';
+const RECEIPT_PAPER=[['512','80 mm paper, Epson TM'],['576','80 mm paper, most others'],['384','58 mm paper']]; // printable width in dots
+const METHODS={PICK_UP:'Pickup',SHIPPING:'Shipping',LOCAL:'Local delivery'};
+const DATE_FORMATS=[['mdy','Nov 26, 2026'],['short','11/26/26'],['md','11/26'],['caps','26 NOV 2026'],['iso','2026-11-26']];
+const PRINT_DPI=600; // for the print dialog and for network printers that do not report their own
+const NET_CHUNK=12; // labels per job sent to a network printer, so no single upload gets huge
+const SAMPLE_ORDER={id:'sample',num:'sample',name:'#1001',createdAt:new Date().toISOString(),status:'SAMPLE',customer:'Sample Customer',first:'Sample',last:'Customer',recipient:'Sample Customer',city:'Jacksonville',method:'PICK_UP',note:'Please leave at the side door.',
+  lines:[{id:'sample-1',title:'House Blend',variant:'',qty:1,productId:'',opts:[]}]};
+
+// ---------- state ----------
+const dayOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>dayOf(new Date());
+const state={
+  ready:false, designs:[], cfg:{rules:[],fallback:'',codes:{PICK_UP:'P',SHIPPING:'S',LOCAL:'L'},dateFormat:'mdy',printers:[],slipDesign:''},
+  printed:{}, pickup:{}, pickupBusy:null, orders:[], ordersState:'idle', ordersError:null, ordersAt:null, filter:'unfulfilled',
+  products:LS.get('products',[]), selected:new Set(), overrides:new Map(), boxPick:new Map(), printOpen:false,
+  editing:null, fieldSel:null, busy:false, log:null, storeNote:'',
+};
+let db=localDb, assets=localAssets, mcp=localShopify;
+
+// ---------- storage ----------
+const timers=new Map(), chains=new Map(); let savingCount=0, saveFailed=false;
+function saveStatus(){ saveEl.textContent = saveFailed ? 'Could not save the last change' : savingCount||timers.size ? 'Saving…' : state.storeNote; }
+function queueWrite(key, fn, delay=500){
+  clearTimeout(timers.get(key));
+  timers.set(key,setTimeout(()=>{
+    timers.delete(key); savingCount++; saveStatus();
+    const p=(chains.get(key)||Promise.resolve()).then(fn).then(()=>{saveFailed=false;},e=>{saveFailed=true;console.error(e);}).finally(()=>{savingCount--;saveStatus();});
+    chains.set(key,p);
+  },delay));
+  saveStatus();
+}
+// Undo in the design editor. Every saved change to the design being worked on is remembered, so it can be
+// stepped back and forward again. The same setting of the same thing changed again right away (a word being
+// typed, a nudge with the arrow keys held down) is one step; anything else is a step of its own. The memory
+// is for the design on screen and starts over when another one is opened.
+const hist={id:null,stack:[],idx:-1,at:0,sig:''}, pendingArt=new Set(); let undoSync=null;
+function histOpen(d){
+  if(hist.id===d.id) return;
+  Object.assign(hist,{id:d.id,stack:[JSON.stringify(d)],idx:0,at:0,sig:''}); flushArt();
+}
+// What changed between two saved states, as a name: one setting of the design ("name"), or one thing on it and
+// which of its settings ("k3f9:text"). Empty when more than that changed, or something was added or removed.
+function histSig(a,b){
+  const A=JSON.parse(a), B=JSON.parse(b), same=(x,y)=>JSON.stringify(x)===JSON.stringify(y), keys=(x,y)=>[...new Set([...Object.keys(x),...Object.keys(y)])].filter(k=>!same(x[k],y[k]));
+  const top=keys(A,B); if(top.length!==1) return '';
+  const k=top[0], x=A[k], y=B[k]; if(k==='order'||!Array.isArray(x)||!Array.isArray(y)) return k;
+  if(x.length!==y.length) return '';
+  const at=y.map((v,i)=>same(v,x[i])?-1:i).filter(i=>i>=0); if(at.length!==1) return '';
+  const was=x[at[0]], now=y[at[0]]; return was&&now&&was.id&&was.id===now.id?now.id+':'+keys(was,now).sort().join(','):'';
+}
+function histNote(d){
+  if(hist.id!==d.id) return;
+  const now=Date.now(), snap=JSON.stringify(d), top=hist.stack[hist.idx]; if(snap===top) return;
+  const sig=histSig(top,snap);
+  if(sig&&sig===hist.sig&&hist.idx>0&&hist.idx===hist.stack.length-1&&now-hist.at<700){
+    if(snap===hist.stack[hist.idx-1]){ hist.stack.pop(); hist.idx--; hist.sig=''; } else hist.stack[hist.idx]=snap; }
+  else{ hist.stack.length=hist.idx+1; hist.stack.push(snap); if(hist.stack.length>100) hist.stack.shift(); hist.idx=hist.stack.length-1; hist.sig=sig; }
+  hist.at=now; undoSync&&undoSync();
+}
+// dir: -1 steps back, 1 steps forward again. The design keeps being the same object, so everything that holds it sees the change.
+function histStep(d,dir){
+  const to=hist.idx+dir; if(hist.id!==d.id||to<0||to>=hist.stack.length) return false;
+  hist.idx=to; hist.at=0; hist.sig=''; const snap=JSON.parse(hist.stack[to]);
+  for(const k of Object.keys(d)) delete d[k]; Object.assign(d,snap);
+  writeDesign(d); return true;
+}
+// An uploaded file that a step back could still bring back is kept until that can no longer happen.
+const histArt=id=>hist.stack.some(x=>x.includes('"'+id+'"'));
+const artInUse=id=>state.designs.some(d=>designArt(d).includes(id));
+function flushArt(){ for(const id of [...pendingArt]){ if(histArt(id)) continue; pendingArt.delete(id); if(!artInUse(id)) assets.delete(id).catch(()=>{}); } }
+window.addEventListener('pagehide',()=>{ for(const id of pendingArt) if(!artInUse(id)) fetch('/api/art/'+id,{method:'DELETE',keepalive:true}).catch(()=>{}); });
+function saveDesign(d){ histNote(d); writeDesign(d); }
+function writeDesign(d){
+  if(db){ const body=clone(d); delete body.id; queueWrite('d:'+d.id,()=>db.doc('designs/'+d.id).set(body)); }
+  else queueWrite('designs',async()=>{ if(!LS.set('designs',state.designs)) throw new Error('Browser storage is full'); });
+}
+function removeDesign(d){
+  state.designs=state.designs.filter(x=>x.id!==d.id);
+  if(db) queueWrite('d:'+d.id,()=>db.doc('designs/'+d.id).delete(),0); else queueWrite('designs',async()=>{LS.set('designs',state.designs);},0);
+  designArt(d).forEach(dropArt);
+}
+function saveCfg(){
+  if(db){ queueWrite('cfg',()=>db.doc('config/main').set(clone(state.cfg))); } else queueWrite('cfg',async()=>{LS.set('cfg',state.cfg);});
+}
+// The top bar shows the roaster's own logo (cfg.logo, an uploaded file kept with the artwork) in place of the
+// Label Press mark and name. A logo whose file is gone falls back to Label Press.
+const brandEl=document.getElementById('brand');
+function paintBrand(){
+  const id=state.cfg.logo||'', src=blobUrl(id), plain=()=>brandEl.replaceChildren(h('i',{'aria-hidden':'true'}),'Label Press');
+  LS.set('logo',id);
+  if(!id) return plain();
+  const cur=brandEl.querySelector('img');
+  if(cur&&cur.getAttribute('src')===src){ if(cur.complete&&!cur.naturalWidth) plain(); else cur.onerror=plain; return; }
+  brandEl.replaceChildren(h('img',{src,alt:'Logo',onerror:plain}));
+}
+// What has printed for an order, in one record: its labels (at, labels), its packing slip (slip) and its box label (box).
+const labelsPrinted=o=>{ const r=state.printed[o.num]; return r&&r.at?r:null; };
+const markPrinted=(order,count)=>savePrinted(order,{at:Date.now(),labels:count});
+const markSlip=order=>savePrinted(order,{slip:Date.now()});
+const markBox=order=>savePrinted(order,{box:Date.now()});
+function savePrinted(order,more){
+  if(order.id==='sample') return;
+  const rec={...(state.printed[order.num]||{}),name:order.name,...more}; state.printed[order.num]=rec;
+  if(db) queueWrite('p:'+order.num,()=>db.doc('printed/'+order.num).set(rec),0); else queueWrite('printed',async()=>{LS.set('printed',state.printed);},0);
+}
+function withTimeout(p,ms){ return Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'timeout',message:'The saved data did not answer in time'}),ms))]); }
+async function loadStore(){
+  if(db){
+    try{
+      const [ds,cf,pr,pk]=await withTimeout(Promise.all([db.collection('designs').get(), db.doc('config/main').get(), db.collection('printed').orderBy('at','desc').limit(1000).get(), db.collection('pickup').get()]),10000);
+      for(const x of pk.docs) state.pickup[x.id]=x.data();
+      state.designs=ds.docs.map(s=>({...clone(s.data()),id:s.id})).sort((a,b)=>(a.created||0)-(b.created||0));
+      if(cf.exists) Object.assign(state.cfg,clone(cf.data()));
+      for(const s of pr.docs) state.printed[s.id]=s.data();
+      state.storeNote='';
+    }catch(e){ state.storeNote=(e&&e.message)||'Saved designs could not be reached. Reload to try again.'; state.designs=[]; }
+  }else{
+    state.designs=LS.get('designs',[]); Object.assign(state.cfg,LS.get('cfg',{})); state.printed=LS.get('printed',{});
+    state.storeNote='Saving in this browser only';
+  }
+  state.cfg.codes={PICK_UP:'P',SHIPPING:'S',LOCAL:'L',...(state.cfg.codes||{})};
+  state.cfg.printers=state.cfg.printers||[];
+  if('printMode' in state.cfg){
+    const c=state.cfg;
+    if(c.printMode==='network'&&c.printerAddress&&!c.printers.length){
+      const pr={id:uid(),name:c.printerName||'Label printer',kind:'ipp',address:c.printerAddress,dpi:c.printerDpi||0}; c.printers.push(pr);
+      for(const d of state.designs) if(!d.printerId){ d.printerId=pr.id; saveDesign(d); }
+    }
+    for(const k of ['printMode','printerAddress','printerName','printerDpi','printer','lpOptions']) delete c[k];
+    saveCfg();
+  }
+  defaultPrinters();
+  state.cfg.rules=state.cfg.rules||[];
+}
+
+// ---------- label data ----------
+function fmtDate(iso,fmt){
+  const [y,m,d]=(iso||today()).split('-').map(Number); const dt=new Date(y,m-1,d);
+  const mon=dt.toLocaleString('en-US',{month:'short'});
+  if(fmt==='short') return m+'/'+d+'/'+String(y).slice(2);
+  if(fmt==='md') return m+'/'+d;
+  if(fmt==='caps') return d+' '+mon.toUpperCase()+' '+y;
+  if(fmt==='iso') return iso;
+  return mon+' '+d+', '+y;
+}
+// The variant options this store actually uses (Shopify's placeholder "Title" option is skipped).
+function storeOptions(productId){
+  const map=new Map();
+  for(const p of state.products){ if(productId&&p.id!==productId) continue;
+    for(const o of p.options||[]){ if(o.name==='Title') continue; if(!map.has(o.name)) map.set(o.name,new Set()); for(const v of o.values||[]) map.get(o.name).add(v); } }
+  return [...map].map(([name,values])=>({name,values:[...values]}));
+}
+function labelData(o,l,i,n){
+  const own={}; for(const x of l.opts||[]) if(x.name!=='Title') own[x.name.toLowerCase()]=x.value;
+  const opt=(re,not)=>{ const f=(l.opts||[]).find(x=>re.test(x.name)&&!(not&&not.test(x.name))); return f?f.value:''; };
+  return {customer:o.customer,first_name:o.first,last_name:o.last,recipient:o.recipient||o.customer,recipient_first:firstOf(o),city:o.city,order:o.name,note:o.note||'',
+    product:l.title,product_short:l.title.includes(': ')?l.title.split(': ').slice(1).join(': '):l.title,variant:l.variant||'',
+    grind:opt(/grind/i),roast:opt(/roast/i),size:opt(/size|weight/i,/grind/i),roast_date:fmtDate(today(),state.cfg.dateFormat),now:fmtDate(today(),state.cfg.dateFormat),
+    method:state.cfg.codes[o.method]??'',method_name:METHODS[o.method]||'',bag:i+' of '+n,plan:l.plan||'',delivery:l.delivery?SUB_LEAD+l.delivery:'',__sub:!!l.plan,__first:!!l.plan&&!!o.subFirst,__opts:own,__order:o.id,__bag:i-1};
+}
+// Text groups: a named set of texts (scriptures, say). {Name} on a label becomes one of them.
+// Every order draws its own at random, never from a position shared between orders: the
+// order's own number shuffles the group, and its bags take the first, second, third of that shuffle. So no
+// order's texts depend on any other order or on what printed before, the bags inside one order differ, and
+// the same order always draws the same texts, which is what lets a proof show exactly what will print.
+const RESERVED=new Set([...TOKENS,...SLIP_TOKENS,...ROAST_TOKENS,...ROAST_ROW_TOKENS,'last_name','grind','roast','size','roast_date']);
+const groupName=g=>(g.name||'').trim();
+const nameTaken=g=>{ const n=groupName(g).toLowerCase(); return RESERVED.has(n)||storeOptions().some(o=>o.name.toLowerCase()===n)||(state.cfg.groups||[]).some(x=>x!==g&&groupName(x).toLowerCase()===n); };
+const usableGroups=()=>(state.cfg.groups||[]).filter(g=>groupName(g)&&!nameTaken(g));
+function hashStr(t){ let x=2166136261; for(let i=0;i<t.length;i++){ x^=t.charCodeAt(i); x=Math.imul(x,16777619); } return x>>>0; }
+function shuffled(n,seed){
+  const a=[...Array(n).keys()]; let x=seed|0;
+  const rnd=()=>{ x=x+0x6D2B79F5|0; let t=Math.imul(x^x>>>15,1|x); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  for(let i=n-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function pickFrom(g,d){
+  const items=g.items.filter(t=>t.trim()), n=items.length; if(!n) return '';
+  return items[shuffled(n,hashStr(g.id+'|'+(d.__order||'')))[(d.__bag||0)%n]];
+}
+// enc, when given, is applied to each filled-in value (a QR code that holds a link passes one, so "#1001" stays part of the link).
+function fill(t,d,nested,enc){
+  let gap=false; const known=new Set(storeOptions().map(o=>o.name.toLowerCase()));
+  const out=String(t||'').replace(/\{([^{}]+)\}/g,(m,raw)=>{
+    const k=raw.trim(), lk=k.toLowerCase(); let v, g;
+    if(d.__opts&&lk in d.__opts) v=d.__opts[lk];           // one of this store's variant options
+    else if(!k.startsWith('__')&&k in d) v=d[k]??'';       // a built-in word like {customer}
+    else if(!nested&&(g=usableGroups().find(x=>groupName(x).toLowerCase()===lk))) v=fill(pickFrom(g,d),d,true); // a text group
+    else if(known.has(lk)) v=/grind/i.test(lk)?d.grind:/roast/i.test(lk)?d.roast:/size|weight/i.test(lk)?d.size:''; // an option this product does not have:
+                                                            // use its option of the same kind (one product says Weight, another Size), else leave a gap
+    else return m;
+    if(v==='') gap=true; return enc?enc(String(v)):v;
+  }).split('\n').map(l=>l.replace(/[ \t]+/g,' ').trim()).join('\n').trim();
+  return gap?out.replace(/^[\s·|,\/-]+|[\s·|,\/-]+$/g,''):out;
+}
+function sampleData(){
+  let o=state.orders[0];
+  if(!o){ const p=state.products.find(x=>x.status==='ACTIVE'&&storeOptions(x.id).length)||state.products[0]; const opts=p?storeOptions(p.id).map(x=>({name:x.name,value:x.values[0]||''})):[];
+    o={...SAMPLE_ORDER,lines:[{...SAMPLE_ORDER.lines[0],title:p?p.title:'House Blend',variant:opts.map(x=>x.value).join(' / '),opts}]}; }
+  return labelData(o,o.lines[0],1,o.lines.reduce((n,l)=>n+(l.qty||1),0));
+}
+const designById=id=>state.designs.find(d=>d.id===id)||null;
+// A design is a label (one per bag) or a packing slip (one per order).
+// A roast sheet (kind 'roast') is laid out the way a packing slip is: its paper's width, and as long as what is
+// on it. So isSlip is true for both, and they share the Packing slips tab; isRoast tells them apart.
+const isRoast=d=>d.kind==='roast', isSlip=d=>d.kind==='slip'||isRoast(d);
+// A box label (kind 'box') is a label for the outside of an order's box: a set size like a bag label, but one per
+// order and filled in from the order the way a packing slip is. It is never offered as a bag's label.
+const isBox=d=>d.kind==='box', boxDesigns=()=>state.designs.filter(isBox);
+// Every order starts with the default chosen in Setup (cfg.boxDesign): one of them, 'none' for no box label, or
+// nothing chosen yet, which is the first. Each order on the Print tab can then be given another, or none, for that run.
+const boxDesign=()=>{ const all=boxDesigns(); return state.cfg.boxDesign==='none'?null:all.find(x=>x.id===state.cfg.boxDesign)||all[0]||null; };
+// The packing slip that prints: the default chosen in Setup (cfg.slipDesign), 'none' for no packing slips, or the first when nothing is chosen yet.
+const slipDesign=()=>{ const all=slipDesigns(); return state.cfg.slipDesign==='none'?null:all.find(x=>x.id===state.cfg.slipDesign)||all[0]||null; };
+// With the default set to Random, each order's box draws its own box label from all of them, one draw
+// per box. The draw comes from the order's own number, the way a text group's does,
+// so the same order always draws the same one: its proof shows what will print and a reprint matches.
+const randomBox=o=>{ const all=boxDesigns(); return all.length?all[shuffled(all.length,hashStr('box|'+o.id))[0]]:null; };
+const boxFor=o=>{ const pick=state.boxPick.get(o.id), d=pick&&pick!=='none'&&designById(pick); return pick==='none'?null:(d&&isBox(d)?d:state.cfg.boxDesign==='random'?randomBox(o):boxDesign()); };
+const boxOptions=()=>[['none','No box label'],...boxDesigns().map(d=>[d.id,d.name+' ('+trimNum(d.w)+' × '+trimNum(d.h)+' in)'])];
+const kindWord=d=>isRoast(d)?'roast sheet':isSlip(d)?'packing slip':isBox(d)?'box label':'label';
+const labelDesigns=()=>state.designs.filter(d=>!isSlip(d)&&!isBox(d)), slipDesigns=()=>state.designs.filter(d=>d.kind==='slip'), roastDesigns=()=>state.designs.filter(isRoast);
+const roastDesign=()=>{ const all=roastDesigns(); return all.find(x=>x.id===state.cfg.roastDesign)||all[0]||null; };
+const SAMPLE_SLIP_ORDER={...SAMPLE_ORDER,address:'Sample Customer\n123 Main Street\nJacksonville, FL 32202',note:'Please leave at the side door.',method:'SHIPPING',
+  lines:[{id:'s1',title:'House Blend',variant:'Whole Bean / 12 OZ',qty:2,productId:'',opts:[]},{id:'s2',title:'Decaf',variant:'Medium Grind / 12 OZ',qty:1,productId:'',opts:[]}]};
+function slipData(o){
+  const lines=o.lines||[];
+  return {customer:o.customer,first_name:o.first,last_name:o.last,recipient:o.recipient||o.customer,recipient_first:firstOf(o),city:o.city,order:o.name,
+    address:o.address||[o.recipient||o.customer,o.city].filter(Boolean).join('\n'),note:o.note||'',
+    items:lines.map(l=>l.qty+' × '+l.title+(l.variant?' · '+l.variant:'')).join('\n'),checklist:lines.map(l=>CHECK+l.qty+' × '+l.title+(l.variant?' · '+l.variant:'')).join('\n'),item_count:String(lines.reduce((n,l)=>n+l.qty,0)),
+    order_date:fmtDate(dayOf(new Date(o.createdAt||Date.now())),state.cfg.dateFormat),roast_date:fmtDate(today(),state.cfg.dateFormat),now:fmtDate(today(),state.cfg.dateFormat),
+    method:state.cfg.codes[o.method]??'',method_name:METHODS[o.method]||'',plan:[...new Set(lines.map(l=>l.plan).filter(Boolean))].join('\n'),delivery:(every=>every?SUB_LEAD+every:'')([...new Set(lines.map(l=>l.delivery).filter(Boolean))].join(', ')),
+    __sub:lines.some(l=>l.plan),__first:lines.some(l=>l.plan)&&!!o.subFirst,__opts:{},__order:o.id,__bag:0};
+}
+// What a roast sheet is drawn from in the editor: the ticked orders, else every loaded order, else made-up ones.
+function roastSample(){ const ticked=state.orders.filter(o=>state.selected.has(o.id)); return roastData(ticked.length?ticked:state.orders.length?state.orders:[SAMPLE_SLIP_ORDER]); }
+// What the editor and a test print are drawn from. __all shows everything whatever its "Print on" choice, and the
+// subscription words get a made-up plan when the order on hand is not a subscription, so they can be seen and placed.
+const sampleFor=d=>{ if(isRoast(d)) return roastSample(); const s=isSlip(d)||isBox(d)?slipData(state.orders[0]||SAMPLE_SLIP_ORDER):sampleData();
+  return {...s,__all:true,plan:s.plan||'Deliver every 2 weeks, 10% off',delivery:s.delivery||(s.plan?'':SUB_LEAD+'Every 2 weeks')}; };
+// A bag can get more than one label (a front and a back, say). A rule keeps the first in designId
+// and the rest in more[]; "everything else" keeps them in cfg.fallback and cfg.fallbackMore.
+const designList=(first,more)=>[first,...(more||[])].filter(id=>id&&id!=='none');
+const splitList=ids=>{ const v=ids.filter(id=>id&&id!=='none'); return [v[0]||'',v.slice(1)]; };
+function setRuleDesigns(r,ids){ const [first,more]=splitList(ids); r.designId=first||'none'; if(more.length) r.more=more; else delete r.more; }
+function setFallbackDesigns(ids){ const [first,more]=splitList(ids); state.cfg.fallback=first; if(more.length) state.cfg.fallbackMore=more; else delete state.cfg.fallbackMore; }
+function ruleDesigns(line){
+  const hay=(line.title+' '+(line.variant||'')).toLowerCase();
+  for(const r of state.cfg.rules){
+    if(r.productId && r.productId!==line.productId) continue;
+    if(r.optName && !(line.opts||[]).some(o=>o.name===r.optName&&o.value===r.optValue)) continue;
+    if(r.contains && !hay.includes(r.contains.toLowerCase())) continue;
+    if(r.buy==='sub' ? !line.plan : r.buy==='once' && line.plan) continue;   // subscription items only, or one-time only
+    return designList(r.designId,r.more);
+  }
+  return designList(state.cfg.fallback,state.cfg.fallbackMore);
+}
+// What is chosen for an item on the Print tab: one entry per label, 'none' where one is switched off.
+function lineSlots(line){ const ids=(state.overrides.get(line.id)??ruleDesigns(line)).map(id=>designById(id)?id:'none'); return ids.length?ids:['none']; }
+const lineDesigns=line=>lineSlots(line).map(designById).filter(Boolean);
+// The labels for a run of orders: every ticked order, in the order the Print tab lists them, unless told otherwise.
+function labelsToPrint(orders=shownOrders().filter(o=>state.selected.has(o.id))){
+  const out=[];
+  for(const o of orders){
+    // {bag} counts across the whole order: every bag that gets a label, whatever product it is.
+    // A bag with two labels is still one bag: both say the same "2 of 5", take the same text-group
+    // pick, and come out together, bag by bag.
+    const lines=o.lines.map(l=>[l,lineDesigns(l)]).filter(x=>x[1].length), total=lines.reduce((n,x)=>n+x[0].qty,0); let bag=0;
+    for(const [l,ds] of lines) for(let i=1;i<=l.qty;i++){ bag++; for(const d of ds) out.push({design:d,data:labelData(o,l,bag,total),order:o,which:ds.length>1?d.name:''}); } }
+  return out;
+}
+
+// ---------- QR codes ----------
+// qrMatrix(text) is the code's grid, true where a square is black, or null when the text is too long for one.
+// The text goes in as bytes (UTF-8) with medium error correction, at the smallest size that holds it.
+const QR_ECC=[10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28];     // error-correction bytes per block, by size
+const QR_BLOCKS=[1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49];                // blocks, by size
+const QR_MASKS=[(x,y)=>(x+y)%2,(x,y)=>y%2,(x,y)=>x%3,(x,y)=>(x+y)%3,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2,(x,y)=>x*y%2+x*y%3,(x,y)=>(x*y%2+x*y%3)%2,(x,y)=>((x+y)%2+x*y%3)%2];
+function qrMatrix(text){
+  const bytes=[...new TextEncoder().encode(String(text))];
+  const raw=v=>{ let r=(16*v+128)*v+64; if(v>=2){ const a=Math.floor(v/7)+2; r-=(25*a-10)*a-55; if(v>=7) r-=36; } return r; };   // squares free for data at size v
+  const cap=v=>Math.floor(raw(v)/8)-QR_ECC[v-1]*QR_BLOCKS[v-1];                                                                    // bytes of data size v holds
+  let ver=1; while(bytes.length+(ver<10?2:3)>cap(ver)){ if(++ver>40) return null; }
+  // The data: "these are bytes", how many, the bytes themselves, then filler up to what the size holds.
+  const bits=[], put=(val,len)=>{ for(let i=len-1;i>=0;i--) bits.push(val>>>i&1); }, capBits=cap(ver)*8;
+  put(4,4); put(bytes.length,ver<10?8:16); for(const b of bytes) put(b,8);
+  put(0,Math.min(4,capBits-bits.length)); put(0,(8-bits.length%8)%8);
+  for(let pad=0xEC;bits.length<capBits;pad^=0xEC^0x11) put(pad,8);
+  const data=[]; for(let i=0;i<bits.length;i+=8) data.push(bits.slice(i,i+8).reduce((a,b)=>a<<1|b,0));
+  // Error correction (Reed-Solomon), block by block, then the blocks dealt out in turn.
+  const mul=(x,y)=>{ let z=0; for(let i=7;i>=0;i--){ z=z<<1^(z>>>7)*0x11D; z^=(y>>>i&1)*x; } return z; };
+  const ecc=QR_ECC[ver-1], nb=QR_BLOCKS[ver-1], total=Math.floor(raw(ver)/8), shortN=nb-total%nb, shortLen=Math.floor(total/nb);
+  const div=Array(ecc).fill(0); div[ecc-1]=1;
+  for(let i=0,root=1;i<ecc;i++){ for(let j=0;j<ecc;j++){ div[j]=mul(div[j],root); if(j+1<ecc) div[j]^=div[j+1]; } root=mul(root,2); }
+  const blocks=[];
+  for(let i=0,k=0;i<nb;i++){
+    const dat=data.slice(k,k+shortLen-ecc+(i<shortN?0:1)), rem=Array(ecc).fill(0); k+=dat.length;
+    for(const b of dat){ const f=b^rem.shift(); rem.push(0); div.forEach((c,j)=>{ rem[j]^=mul(c,f); }); }
+    if(i<shortN) dat.push(0);
+    blocks.push(dat.concat(rem));
+  }
+  const words=[]; for(let i=0;i<blocks[0].length;i++) blocks.forEach((b,j)=>{ if(i!==shortLen-ecc||j>=shortN) words.push(b[i]); });
+  // The grid: m is the squares, fixed marks the ones that are part of the pattern every code has.
+  const n=ver*4+17, m=Array.from({length:n},()=>Array(n).fill(false)), fixed=Array.from({length:n},()=>Array(n).fill(false));
+  const set=(x,y,on)=>{ m[y][x]=!!on; fixed[y][x]=true; };
+  for(let i=0;i<n;i++){ set(6,i,i%2===0); set(i,6,i%2===0); }
+  for(const [cx,cy] of [[3,3],[n-4,3],[3,n-4]]) for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){
+    const d=Math.max(Math.abs(dx),Math.abs(dy)), x=cx+dx, y=cy+dy; if(x>=0&&x<n&&y>=0&&y<n) set(x,y,d!==2&&d!==4); }
+  const al=[]; if(ver>1){ const na=Math.floor(ver/7)+2, step=ver===32?26:Math.ceil((ver*4+4)/(na*2-2))*2; for(let p=n-7;al.length<na-1;p-=step) al.unshift(p); al.unshift(6); }
+  al.forEach((x,i)=>al.forEach((y,j)=>{ const last=al.length-1; if((i===0&&j===0)||(i===0&&j===last)||(i===last&&j===0)) return;
+    for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++) set(x+dx,y+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1); }));
+  const format=mask=>{ let rem=mask; for(let i=0;i<10;i++) rem=rem<<1^(rem>>>9)*0x537; const b=(mask<<10|rem)^0x5412, bit=i=>b>>>i&1;
+    for(let i=0;i<=5;i++) set(8,i,bit(i)); set(8,7,bit(6)); set(8,8,bit(7)); set(7,8,bit(8)); for(let i=9;i<15;i++) set(14-i,8,bit(i));
+    for(let i=0;i<8;i++) set(n-1-i,8,bit(i)); for(let i=8;i<15;i++) set(8,n-15+i,bit(i)); set(8,n-8,true); };
+  if(ver>=7){ let rem=ver; for(let i=0;i<12;i++) rem=rem<<1^(rem>>>11)*0x1F25; const b=ver<<12|rem;
+    for(let i=0;i<18;i++){ const a=n-11+i%3, c=Math.floor(i/3), on=b>>>i&1; set(a,c,on); set(c,a,on); } }
+  format(0);
+  // The data snakes up and down the grid in pairs of columns, from the bottom right.
+  for(let right=n-1,i=0;right>=1;right-=2){ if(right===6) right=5;
+    for(let vert=0;vert<n;vert++) for(let j=0;j<2;j++){ const x=right-j, y=((right+1)&2)===0?n-1-vert:vert;
+      if(!fixed[y][x]&&i<words.length*8){ m[y][x]=(words[i>>>3]>>>(7-(i&7))&1)===1; i++; } } }
+  // Eight ways to flip the data squares; the one that leaves the pattern easiest to read is kept.
+  const flip=k=>{ for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(!fixed[y][x]&&QR_MASKS[k](x,y)===0) m[y][x]=!m[y][x]; };
+  const penalty=()=>{ let p=0, dark=0;
+    const line=get=>{ let run=0, prev=-1, seen=0; for(let k=0;k<n;k++){ const c=get(k); if(c===prev) run++; else{ if(run>=5) p+=run-2; run=1; prev=c; }
+      seen=(seen<<1|c)&0x7FF; if(k>=10&&(seen===0x5D||seen===0x5D0)) p+=40; } if(run>=5) p+=run-2; };
+    for(let a=0;a<n;a++){ line(k=>+m[a][k]); line(k=>+m[k][a]); }
+    for(let y=0;y<n-1;y++) for(let x=0;x<n-1;x++){ const c=m[y][x]; if(c===m[y][x+1]&&c===m[y+1][x]&&c===m[y+1][x+1]) p+=3; }
+    for(const row of m) for(const c of row) dark+=c;
+    return p+Math.floor(Math.abs(dark*20-n*n*10)/(n*n))*10; };
+  let best=0, low=Infinity;
+  for(let k=0;k<8;k++){ flip(k); format(k); const p=penalty(); if(p<low){ low=p; best=k; } flip(k); }
+  flip(best); format(best);
+  return m;
+}
+// ---------- end of QR codes ----------
+const qrCache=new Map();
+const qrFor=t=>{ if(!t) return null; if(!qrCache.has(t)){ if(qrCache.size>400) qrCache.clear(); qrCache.set(t,qrMatrix(t)); } return qrCache.get(t); };
+// What a code holds, with the fill-in words filled in. Inside a link they are made safe for a link.
+const qrText=(t,data)=>fill(t,data,false,/^\s*https?:\/\//i.test(t||'')?encodeURIComponent:null);
+// The code as a small picture, four pixels a square, for the on-screen previews.
+function qrPicture(grid){
+  if(grid.pic) return grid.pic;
+  const n=grid.length, c=document.createElement('canvas'); c.width=c.height=n*4; const x=c.getContext('2d');
+  x.fillStyle='#fff'; x.fillRect(0,0,n*4,n*4); x.fillStyle='#000';
+  grid.forEach((row,r)=>row.forEach((on,i)=>{ if(on) x.fillRect(i*4,r*4,4,4); }));
+  return grid.pic=c;
+}
+
+// ---------- rendering labels ----------
+const artCache=new Map();
+// Whether a font comes with a real bold. Fonts with one weight get their bold drawn as a thicker outline.
+const boldCache=new Map();
+function hasBold(name){
+  if(SYSTEM_FONTS[name]||!document.fonts) return true;
+  if(!boldCache.has(name)){ let yes=false;
+    for(const face of document.fonts) if(face.family.replace(/["']/g,'')===name&&Math.max(...String(face.weight).split(' ').map(Number))>=600){ yes=true; break; }
+    boldCache.set(name,yes); }
+  return boldCache.get(name);
+}
+const blobUrl=id=>id?'/_blob/'+id:null;
+function artUrl(d){ return blobUrl(d.artId)||d.artData||null; } // the background, which fills the label
+// Uploaded files a design uses: its background plus every placed image.
+const designArt=d=>[d.artId,...(d.images||[]).map(i=>i.artId)].filter(Boolean);
+function dropArt(id){ if(!id||artInUse(id)) return; if(histArt(id)) pendingArt.add(id); else assets.delete(id).catch(()=>{}); }
+async function prepare(d){
+  const jobs=[];
+  for(const url of [artUrl(d),...(d.images||[]).map(i=>blobUrl(i.artId))]) if(url && !artCache.has(url)) jobs.push(new Promise(res=>{ const img=new Image(); img.onload=()=>{artCache.set(url,img);res();}; img.onerror=()=>{artCache.set(url,null);res();}; img.src=url; }));
+  if(document.fonts) for(const f of d.fields){ const css=(FONTS.find(x=>x[0]===f.font)||FONTS[0])[1]; jobs.push(Promise.race([document.fonts.load((f.italic?'italic ':'')+(f.bold?'700':'400')+' 20px '+css).catch(()=>{}),new Promise(r=>setTimeout(r,1500))])); }
+  await Promise.all(jobs);
+}
+// Everything placed on a label, front first: text, images, shapes and QR codes in the order saved in d.order.
+// Anything d.order does not name (older designs) goes behind, text before images.
+const SHAPES={rect:'Rectangle',oval:'Oval',line:'Line'};
+// Letter spacing needs a browser that can space letters on a canvas; where it cannot, the setting is not offered.
+const SPACING=typeof CanvasRenderingContext2D!=='undefined'&&'letterSpacing' in CanvasRenderingContext2D.prototype;
+function layers(d){
+  const all=new Map([...d.fields.map(f=>[f.id,{id:f.id,text:f}]),...(d.images||[]).map(i=>[i.id,{id:i.id,image:i}]),...(d.shapes||[]).map(x=>[x.id,{id:x.id,shape:x}]),...(d.codes||[]).map(q=>[q.id,{id:q.id,code:q}])]), out=[];
+  for(const id of d.order||[]) if(all.has(id)){ out.push(all.get(id)); all.delete(id); }
+  return [...out,...all.values()];
+}
+// Draws one label or packing slip, back to front. ppi = canvas pixels per inch. Returns each item's box in canvas pixels, in the order drawn.
+// A label is exactly its size. A packing slip is its width and as long as it needs: text that runs to more
+// lines pushes down whatever sits below it, and the slip ends just under the last thing on it.
+function drawLabel(d,data,canvas,ppi){
+  const slip=isSlip(d), W=Math.max(1,Math.round(d.w*ppi)), Hn=Math.max(1,Math.round(d.h*ppi)), ctx=canvas.getContext('2d');
+  // Something hidden (the eye icon in its row) is left off the label everywhere: here, in proofs and in print.
+  const parts=layers(d).reverse().filter(l=>{ const x=l.text||l.image||l.shape||l.code; return !x.hidden&&printsOn(x,data); }).map(layer=>{
+    // A QR code is a square: its width is a share of the label's width.
+    if(layer.code){ const q=layer.code, size=q.w*W; return {q,size,at:q.y,below:size/2,grow:0}; }
+    if(layer.image){
+      const im=layer.image, pic=artCache.get(blobUrl(im.artId)), a=((im.rot||0)%360)*Math.PI/180, iw=im.w*W, ih=iw*(pic&&pic.naturalWidth?pic.naturalHeight/pic.naturalWidth:1);
+      return {im,pic,a,iw,ih,at:im.y,below:ih/2,grow:0};
+    }
+    // A shape is a box: its width is a share of the label's width and its height a share of the label's height.
+    // It can be turned to any angle; bw and bh are then the room it takes up on the label.
+    if(layer.shape){ const sh=layer.shape, sw=sh.w*W, sht=sh.h*Hn, a=((sh.rot||0)%360)*Math.PI/180, c=Math.abs(Math.cos(a)), sn=Math.abs(Math.sin(a)), bw=sw*c+sht*sn, bh=sw*sn+sht*c;
+      return {sh,sw,sht,a,bw,bh,at:sh.y,below:bh/2,grow:0}; }
+    const f=layer.text, css=(FONTS.find(x=>x[0]===f.font)||FONTS[0])[1];
+    let px=(f.size||12)/72*ppi; const rot=((f.rot||0)%360+360)%360, side=rot===90||rot===270, span=side?Hn:W;
+    const font=()=>(f.italic?'italic ':'')+(f.bold?'700 ':'400 ')+px+'px '+css;
+    // Letter spacing is a share of the text size, so it shrinks along with text that is made smaller to fit.
+    const gap=()=>(f.spacing||0)/100*px, setFont=()=>{ ctx.font=font(); if(SPACING) ctx.letterSpacing=gap()+'px'; };
+    // A tick-box line is its words plus the room the box takes in front of them.
+    const words=l=>l.startsWith(CHECK)?l.slice(CHECK.length):l.startsWith(HANG)?l.slice(HANG.length):l, wide=l=>(words(l)===l?0:px*1.3)+ctx.measureText(words(l)||' ').width;
+    setFont();
+    // Each line the person typed is filled in on its own; a wrapping text also breaks long lines at its width.
+    const typedLines=String(f.text||'').split('\n'), filled=dd=>typedLines.flatMap(t=>{ const v=fill(t,dd); return (f.upper?v.toUpperCase():v).split('\n'); });
+    let lines=filled(data);
+    // On a roast sheet a text can repeat: once for each coffee, one under the other, with a blank line between
+    // when it is more than one line. Under a line that starts with a tick box, the rest line up with its words.
+    if(f.each&&data.__rows){ lines=data.__rows.flatMap((row,i)=>{ const part=filled({...data,...row}), boxed=part[0]&&part[0].startsWith(CHECK);
+      return [...(i&&typedLines.length>1?['']:[]),...part.map((l,j)=>boxed&&j&&l?HANG+l:l)]; }); if(!lines.length) lines=['']; }
+    const wrapW=f.wrap?Math.max(10,Math.min(100,f.wrapW||80))/100*span:0;
+    // On a label a wrapping text can be given a height as well. Text too long for that box gets smaller until it fits.
+    const boxH=f.wrap&&f.boxH>0&&!slip?Math.max(3,Math.min(100,f.boxH))/100*(side?W:Hn):0;
+    if(f.wrap){ const typed=lines, least=4/72*ppi;
+      const breakUp=()=>{ const out=[]; for(const para of typed){ const hang=para.startsWith(CHECK)||para.startsWith(HANG)?HANG:''; let cur=''; for(const word of para.split(' ')){ const t=cur?cur+' '+word:word; if(cur&&cur+' '!==CHECK&&wide(t)>wrapW){ out.push(cur); cur=hang+word; } else cur=t; } out.push(cur); } return out; };
+      lines=breakUp();
+      while(boxH&&px>least&&px*1.18*lines.length>boxH){ px=Math.max(least,px*.96); setFont(); lines=breakUp(); } }
+    let widths=lines.map(wide), tw=Math.max(...widths);
+    if(!f.wrap && f.maxW>0 && tw>f.maxW/100*span){ px*=f.maxW/100*span/tw; setFont(); widths=lines.map(wide); tw=Math.max(...widths); }
+    const lh=px*1.18, th=lh*lines.length, bw=f.wrap?wrapW:Math.max(tw,px*0.6);
+    // bh is how tall its box is; top is where the text starts inside a box taller than it.
+    const bh=boxH||th, top=boxH?Math.max(0,boxH-th)*({middle:.5,bottom:1}[f.vAlign]||0):0;
+    return {f,font:font(),gap:gap(),px,rot,lines,widths,words,lh,th,bw,bh,top,at:f.y,below:th,grow:slip&&rot===0?th-lh:0};
+  });
+  if(SPACING) ctx.letterSpacing='0px';
+  let H=Hn;
+  if(slip){
+    for(const p of parts) p.shift=parts.reduce((sum,o)=>sum+(o!==p&&o.grow>0&&o.at<p.at?o.grow:0),0);
+    H=Math.max(Math.round(ppi*.5),Math.ceil(Math.max(0,...parts.map(p=>p.at*Hn+p.shift+p.below))+ppi*.15));
+  }
+  if(canvas.width!==W) canvas.width=W; if(canvas.height!==H) canvas.height=H;
+  ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+  const img=!slip&&!d.bgHidden&&artCache.get(artUrl(d)); if(img) ctx.drawImage(img,0,0,W,H);
+  const boxes=[];
+  for(const p of parts){
+    const cy=p.at*Hn+(p.shift||0);
+    if(p.im){
+      const {im,pic,a,iw,ih}=p;
+      if(pic){ ctx.save(); ctx.translate(im.x*W,cy); ctx.rotate(a); ctx.drawImage(pic,-iw/2,-ih/2,iw,ih); ctx.restore(); }
+      const c=Math.abs(Math.cos(a)), sn=Math.abs(Math.sin(a)), bw=iw*c+ih*sn, bh=iw*sn+ih*c;
+      boxes.push({id:im.id,image:true,x:im.x*W-bw/2,y:cy-bh/2,w:bw,h:bh});
+      continue;
+    }
+    if(p.q){
+      const {q,size}=p, grid=qrFor(qrText(q.text,data)), x0=q.x*W-size/2, y0=cy-size/2;
+      let bx=x0, by=y0, bs=size;
+      if(grid){
+        // The code fills its box edge to edge, white behind it and no margin of its own: the clear space a scanner
+        // wants is whatever is left around it on the label. Where a square is two dots or more, every square is a
+        // whole number of dots, so a label printer makes them all the same width; the code is then a little smaller
+        // than asked, centered, and its box is the code as drawn. The small on-screen picture is just scaled.
+        const n=grid.length, exact=size/n, whole=exact>=2, cell=whole?Math.floor(exact):exact;
+        if(whole){ bs=cell*n; bx=Math.round(x0+(size-bs)/2); by=Math.round(y0+(size-bs)/2); }
+        ctx.fillStyle='#fff'; ctx.fillRect(bx,by,bs,bs);
+        if(whole){ ctx.fillStyle='#000';
+          grid.forEach((row,r)=>{ for(let c=0;c<row.length;c++){ if(!row[c]) continue; let e=c; while(e+1<row.length&&row[e+1]) e++; ctx.fillRect(bx+c*cell,by+r*cell,(e-c+1)*cell,cell); c=e; } }); }
+        else ctx.drawImage(qrPicture(grid),x0,y0,size,size);
+      }
+      boxes.push({id:q.id,code:true,x:bx,y:by,w:bs,h:bs});
+      continue;
+    }
+    if(p.sh){
+      const {sh,sw,sht,a,bw,bh}=p, lw=Math.max(1,(sh.line||1)/72*ppi), color=sh.color||'#000';
+      ctx.save(); ctx.translate(sh.x*W,cy); ctx.rotate(a); ctx.fillStyle=color; ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.beginPath();
+      if(sh.kind==='line'){ if(sw>=sht){ ctx.moveTo(-sw/2,0); ctx.lineTo(sw/2,0); } else { ctx.moveTo(0,-sht/2); ctx.lineTo(0,sht/2); } ctx.stroke(); }
+      else{
+        // An outline is drawn inside the box, so the shape is the size it says whichever look it has.
+        const inset=sh.fill==='none'?Math.min(lw,sw,sht)/2:0, w=Math.max(0,sw-inset*2), ht=Math.max(0,sht-inset*2), r=Math.max(0,Math.min((sh.round||0)/72*ppi-inset,w/2,ht/2));
+        if(sh.kind==='oval') ctx.ellipse(0,0,w/2,ht/2,0,0,Math.PI*2); else if(r>0&&ctx.roundRect) ctx.roundRect(-w/2,-ht/2,w,ht,r); else ctx.rect(-w/2,-ht/2,w,ht);
+        if(sh.fill==='none') ctx.stroke(); else ctx.fill();
+      }
+      ctx.restore();
+      boxes.push({id:sh.id,shape:true,x:sh.x*W-bw/2,y:cy-bh/2,w:bw,h:bh,sw,sht,rot:sh.rot||0});
+      continue;
+    }
+    const {f,px,rot,lines,widths,words,lh,bw,bh,top}=p, off=w=>f.align==='center'?-w/2:f.align==='right'?-w:0, x0=off(bw);
+    ctx.font=p.font; ctx.save(); ctx.translate(f.x*W,cy); ctx.rotate(rot*Math.PI/180); if(SPACING) ctx.letterSpacing=p.gap+'px';
+    ctx.fillStyle=f.color||'#000'; ctx.textBaseline='top'; ctx.textAlign='left';
+    const fake=f.bold&&!hasBold(f.font); ctx.lineJoin='round'; ctx.strokeStyle=f.color||'#000';
+    const foot=f.underline?ctx.measureText('H').actualBoundingBoxDescent||px*0.8:0; // how far below the top of a line its letters stand
+    const trail=f.align==='center'?p.gap/2:f.align==='right'?p.gap:0; // the gap also follows the last letter; this keeps centered and right-aligned text true
+    lines.forEach((l,i)=>{ const t=words(l), x=off(widths[i])+trail, y=top+px*0.09+i*lh, tx=x+(t===l?0:px*1.3);
+      if(l.startsWith(CHECK)){ const lw=Math.max(1,px*0.08), b=px*0.8; ctx.lineWidth=lw; ctx.strokeRect(x+lw/2,y+px*0.02+lw/2,b-lw,b-lw); }
+      ctx.fillText(t,tx,y); if(fake){ ctx.lineWidth=px*0.04; ctx.strokeText(t,tx,y); }
+      // An underline sits just under the letters' feet and runs the width of the words, not of the gap after the last letter.
+      if(f.underline&&t.trim()) ctx.fillRect(tx,y+foot+px*0.07,Math.max(0,ctx.measureText(t).width-p.gap),Math.max(1,px*0.06)); });
+    ctx.restore();
+    const a=rot*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+    const pts=[[x0,0],[x0+bw,0],[x0,bh],[x0+bw,bh]].map(([x,y])=>[f.x*W+x*c-y*s,cy+x*s+y*c]);
+    const xs=pts.map(q=>q[0]), ys=pts.map(q=>q[1]);
+    boxes.push({id:f.id,wrap:!!f.wrap,handleLeft:!!f.wrap&&f.align==='right',x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)});
+  }
+  return boxes;
+}
+function proofCanvas(d,data,cssPpi){
+  const dpr=Math.min(window.devicePixelRatio||1,2), c=h('canvas',{class:'label'});
+  c.style.width=Math.round(d.w*cssPpi)+'px';
+  prepare(d).then(()=>drawLabel(d,data,c,cssPpi*dpr));
+  return c;
+}
+
+// ---------- PDF (one JPEG per page, page size = label size) ----------
+function buildPdf(pages){
+  const enc=new TextEncoder(), parts=[], offsets=[]; let pos=0;
+  const push=x=>{ const b=typeof x==='string'?enc.encode(x):x; parts.push(b); pos+=b.length; };
+  const obj=(n,body,stream)=>{ offsets[n]=pos; push(n+' 0 obj\n'+body+'\n'); if(stream){ push('stream\n'); push(stream); push('\nendstream\n'); } push('endobj\n'); };
+  push('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+  const kids=pages.map((_,i)=>(3+i*3)+' 0 R').join(' ');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids ['+kids+'] /Count '+pages.length+' >>');
+  pages.forEach((p,i)=>{
+    const n=3+i*3, w=(p.wIn*72).toFixed(2), ht=(p.hIn*72).toFixed(2), content=enc.encode('q '+w+' 0 0 '+ht+' 0 0 cm /Im0 Do Q');
+    obj(n,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+w+' '+ht+'] /Resources << /XObject << /Im0 '+(n+2)+' 0 R >> >> /Contents '+(n+1)+' 0 R >>');
+    obj(n+1,'<< /Length '+content.length+' >>',content);
+    if(p.bits) obj(n+2,'<< /Type /XObject /Subtype /Image /Width '+p.pxW+' /Height '+p.pxH+' /ColorSpace /DeviceGray /BitsPerComponent 1 /Length '+p.bits.length+' >>',p.bits);
+    else obj(n+2,'<< /Type /XObject /Subtype /Image /Width '+p.pxW+' /Height '+p.pxH+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+p.jpeg.length+' >>',p.jpeg);
+  });
+  const total=3+pages.length*3, xref=pos;
+  let x='xref\n0 '+total+'\n0000000000 65535 f \n';
+  for(let n=1;n<total;n++) x+=String(offsets[n]).padStart(10,'0')+' 00000 n \n';
+  push(x+'trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  const out=new Uint8Array(pos); let o=0; for(const b of parts){ out.set(b,o); o+=b.length; } return out;
+}
+// A design wider than its roll (a landscape label on stock that feeds short edge first) is sent a quarter turn round,
+// on a page the shape of the stock. Returns the canvas to print from.
+function turned(canvas,deg){
+  if(!deg) return canvas;
+  // Moved pixel by pixel, so a quarter turn stays exact and quick at print resolution.
+  const w=canvas.width, h=canvas.height, src=new Uint32Array(canvas.getContext('2d').getImageData(0,0,w,h).data.buffer);
+  const c=document.createElement('canvas'); c.width=h; c.height=w;
+  const ctx=c.getContext('2d'), img=ctx.createImageData(h,w), dst=new Uint32Array(img.data.buffer), right=deg===90;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) dst[(right?x:w-1-x)*h+(right?h-1-y:y)]=src[y*w+x];
+  ctx.putImageData(img,0,0);
+  return c;
+}
+// ---------- printing ----------
+// Each design names the printer it goes to; with none it opens this computer's print dialog.
+// A printer either takes PDFs (label printers and most office printers: kind 'ipp') or is a receipt
+// printer (kind 'receipt'), which is sent a picture made of dots at its paper's width.
+const printers=()=>state.cfg.printers||(state.cfg.printers=[]);
+const printerOf=d=>printers().find(p=>p.id===d.printerId)||null;
+// A design nobody has chosen a printer for takes the first printer of the right kind: a receipt printer
+// for a packing slip, any other for a label. Choosing the print dialog by hand ('') is left alone.
+function defaultPrinters(){
+  for(const d of state.designs) if(d.printerId===undefined){ const pr=printers().find(x=>(x.kind==='receipt')===isSlip(d)); if(pr){ d.printerId=pr.id; saveDesign(d); } }
+}
+const printerOptions=()=>[['','This computer\'s print dialog'],...printers().map(p=>[p.id,p.name])];
+// A thermal label printer makes only black dots, at its own fixed spacing. Sent a color picture at some other
+// resolution it has to shrink and convert the picture itself, which leaves text soft and speckled. So a printer
+// set to "black only" (its head, in dots per inch) gets each label drawn at exactly its dots, in pure black and white.
+// A printer nobody has set is taken for one when its name says label or thermal.
+const HEADS=[['0','Color or gray (office printer)'],['203','Black only, 203 dots per inch (most label printers)'],['300','Black only, 300 dots per inch']];
+const headOf=p=>!p||p.kind!=='ipp'?0:p.head!=null?+p.head:/label|thermal/i.test(p.name||'')?203:0;
+// Other printers at 300 dpi or less get twice their resolution, so text lands on whole printer dots.
+function dpiFor(p,d){ if(p&&p.kind==='receipt') return (+p.dots||512)/d.w; if(headOf(p)) return headOf(p); const n=(p&&p.dpi)||0; return !n?PRINT_DPI:n<=300?n*2:Math.min(n,600); }
+// One bit per dot for a black-only printer, rows padded to whole bytes: 0 is a black dot and 1 is blank, as a PDF expects.
+function blackWhite(canvas){
+  const w=canvas.width, ht=canvas.height, px=canvas.getContext('2d').getImageData(0,0,w,ht).data, rowBytes=(w+7)>>3, out=new Uint8Array(rowBytes*ht).fill(0xff);
+  for(let y=0;y<ht;y++) for(let x=0;x<w;x++){ const i=(y*w+x)*4; if(px[i]*.299+px[i+1]*.587+px[i+2]*.114<150) out[y*rowBytes+(x>>3)]&=~(0x80>>(x&7)); }
+  return out;
+}
+const plural=(n,what)=>n+' '+(what||'label')+(n===1?'':'s');
+// A receipt printer's dots are on or off: each dot darker than mid-grey prints.
+function receiptBits(canvas){
+  const w=canvas.width, ht=canvas.height, px=canvas.getContext('2d').getImageData(0,0,w,ht).data, rowBytes=w>>3, out=new Uint8Array(rowBytes*ht);
+  for(let y=0;y<ht;y++) for(let x=0;x<rowBytes*8;x++){ const i=(y*w+x)*4; if(px[i]*.299+px[i+1]*.587+px[i+2]*.114<140) out[y*rowBytes+(x>>3)]|=0x80>>(x&7); }
+  return out;
+}
+// Renders every label or slip for the printer its design goes to, and gathers them into jobs:
+// one per printer and page size, or one per piece for a receipt printer. opt.single puts everything
+// in one upright job, for the preview.
+async function buildJobs(labels, onProgress, opt={}){
+  const jobs=new Map(), canvas=document.createElement('canvas'); let done=0;
+  for(const l of labels){
+    const d=l.design, p=opt.single?null:printerOf(d), dpi=dpiFor(p,d);
+    await prepare(d); drawLabel(d,l.data,canvas,dpi);
+    if(p&&p.kind==='receipt') jobs.set('receipt'+done,{printer:p,count:1,size:'',bits:receiptBits(canvas),pxW:canvas.width>>3<<3,pxH:canvas.height});
+    else{
+      const turn=opt.single||isSlip(d)?0:(d.turn||0), out=turned(canvas,turn);
+      // a label is its own size (swapped when turned); a packing slip is as long as it came out
+      const [wIn,hIn]=isSlip(d)?[d.w,+(canvas.height/dpi).toFixed(3)]:turn?[d.h,d.w]:[d.w,d.h], size=trimNum(wIn)+'x'+trimNum(hIn);
+      const page={pxW:out.width,pxH:out.height,wIn,hIn};
+      if(headOf(p)) page.bits=blackWhite(out);
+      else page.jpeg=new Uint8Array(await (await new Promise(r=>out.toBlob(r,'image/jpeg',0.95))).arrayBuffer());
+      let key=opt.single?'all':(p?p.id:'')+'|'+size, n=0;
+      while(p&&jobs.has(key+'#'+n)&&jobs.get(key+'#'+n).pages.length>=NET_CHUNK) n++; // network jobs stay small
+      key+='#'+n;
+      if(!jobs.has(key)) jobs.set(key,{printer:p,size,wIn,hIn,count:0,pages:[]});
+      const job=jobs.get(key); job.pages.push(page); job.count++;
+    }
+    onProgress&&onProgress(++done,labels.length);
+  }
+  return [...jobs.values()];
+}
+// Prints one job through the browser: a hidden page whose paper size is the label, one label per sheet.
+async function printInBrowser(job){
+  const urls=job.pages.map(p=>URL.createObjectURL(new Blob([p.jpeg],{type:'image/jpeg'})));
+  const frame=h('iframe',{'aria-hidden':'true',style:'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'});
+  document.body.append(frame);
+  const w=trimNum(job.wIn), ht=trimNum(job.hIn), doc=frame.contentDocument;
+  doc.open();
+  doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Labels</title><style>@page{size:'+w+'in '+ht+'in;margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:'+w+'in;height:'+ht+'in;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body>'+urls.map(u=>'<img src="'+u+'" alt="">').join('')+'</body></html>');
+  doc.close();
+  await Promise.all([...doc.images].map(img=>img.complete?null:new Promise(res=>{ img.onload=res; img.onerror=res; })));
+  await Promise.all([...doc.images].map(img=>img.decode().catch(()=>{})));
+  const win=frame.contentWindow;
+  await new Promise(res=>{
+    let done=false;
+    const fin=()=>{ if(done) return; done=true; setTimeout(()=>{ frame.remove(); urls.forEach(u=>URL.revokeObjectURL(u)); res(); },500); };
+    win.addEventListener('afterprint',fin,{once:true}); window.addEventListener('afterprint',fin,{once:true});
+    setTimeout(fin,5*60*1000); // in case a browser never says the dialog closed
+    win.focus(); win.print();
+  });
+}
+// labels: [{design,data,order}]. mode: 'print' | 'export' (save one PDF of everything). tab: unused now. what: 'label' or 'packing slip'.
+async function sendLabels(labels, mode, tab, what){
+  const closeTab=()=>{ if(tab&&!tab.closed) tab.close(); };
+  if(!labels.length||state.busy){ closeTab(); return false; }
+  state.busy=true; setLog('Preparing '+plural(labels.length,what)+'…'); let ok=true, sent=0;
+  try{
+    const jobs=await buildJobs(labels,(i,n)=>setLog('Rendering '+(what||'label')+' '+i+' of '+n+'…'),{single:mode==='export'});
+    if(mode==='export'){
+      // Saved as a file through the browser's own downloads; nothing goes through the server.
+      const url=URL.createObjectURL(new Blob([buildPdf(jobs[0].pages)],{type:'application/pdf'})), now=new Date(), two=x=>String(x).padStart(2,'0');
+      const a=h('a',{href:url,download:'labels-'+now.getFullYear()+'-'+two(now.getMonth()+1)+'-'+two(now.getDate())+'.pdf'}); document.body.append(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+      setLog('Saved '+plural(labels.length,what)+' as a PDF in your downloads','good');
+    }else{
+      const stamp=new Date().toISOString().replace(/[-:T]/g,'').slice(0,14), to=new Map();
+      for(const [i,j] of jobs.entries()){
+        const p=j.printer, dest=p?p.name:'the print dialog', at=p&&encodeURIComponent(p.address);
+        if(!p){ setLog('Opening the print dialog for '+j.count+' × '+j.size+' in…'); await printInBrowser(j); }
+        else if(p.kind==='receipt'){ setLog('Sending to '+p.name+'…'); await api('POST','/api/receipt?address='+at+'&width='+j.pxW+'&height='+j.pxH,j.bits,'application/octet-stream'); }
+        else{ setLog('Sending '+plural(j.count,what)+' to '+p.name+'…'); await api('POST','/api/print?name='+encodeURIComponent('labels-'+stamp+'-'+(i+1)+'.pdf')+'&size='+encodeURIComponent(j.size)+'&address='+at,buildPdf(j.pages),'application/pdf'); }
+        sent+=j.count; to.set(dest,(to.get(dest)||0)+j.count);
+      }
+      setLog('Sent '+[...to].map(([dest,c])=>plural(c,what)+' to '+dest).join(' · '),'good');
+    }
+  }catch(e){
+    ok=false; closeTab();
+    setLog(((e&&e.message)||'Something went wrong while preparing to print.')+(sent?' '+plural(sent,what)+' had already gone out.':''),'bad');
+  }
+  state.busy=false; return ok;
+}
+function setLog(text,kind){ state.log={text,kind}; for(const el of document.querySelectorAll('#log,#proof-log')){ el.className='note '+(kind||''); el.textContent=text; el.hidden=false; } }
+
+// ---------- Shopify ----------
+function scanJson(s,i){ let depth=0,inStr=false,esc=false; for(let j=i;j<s.length;j++){ const ch=s[j]; if(inStr){ if(esc) esc=false; else if(ch==='\\') esc=true; else if(ch==='"') inStr=false; } else if(ch==='"') inStr=true; else if(ch==='{') depth++; else if(ch==='}'){ depth--; if(depth===0) return s.slice(i,j+1); } } return null; }
+function extractData(result){
+  const cands=[]; if(result&&result.payload!==undefined) cands.push(result.payload); if(result&&result.structuredContent) cands.push(result.structuredContent);
+  for(const b of (result&&result.content)||[]) if(b&&b.type==='text') cands.push(b.text);
+  for(const c of cands){
+    if(c&&typeof c==='object'&&c.data) return c.data;
+    if(typeof c==='string'){ let i=c.indexOf('{"data"'); if(i<0) i=c.indexOf('{'); if(i>=0){ const js=scanJson(c,i); if(js){ try{ const o=JSON.parse(js); if(o.data) return o.data; if(o.errors) throw {code:'tool_error',message:o.errors[0]&&o.errors[0].message}; }catch(e){ if(e&&e.code) throw e; } } } }
+  }
+  throw {code:'tool_error',message:'Shopify answered in a form this page does not understand.'};
+}
+async function shopify(query,variables,first,after){
+  const input={query,first,variables:variables||{}}; if(after) input.after=after;
+  const call=()=>mcp.callTool('Shopify','graphql_query',input);
+  try{ return extractData(await call()); }
+  catch(e){ if(e&&e.retryable){ await new Promise(r=>setTimeout(r,Math.min(e.retryAfterMs||1500,8000)+Math.random()*500)); return extractData(await call()); } throw e; }
+}
+// Pickup orders. Shopify is told an order is ready (it then sends the customer its own "Ready for pickup"
+// notice), and later that it was picked up (which fulfills it, with no notice). Shopify does not let an app read
+// back whether an order was already marked ready, so Label Press keeps its own record in pickup/<order>.
+const READY_M='mutation($input:FulfillmentOrderLineItemsPreparedForPickupInput!){ fulfillmentOrderLineItemsPreparedForPickup(input:$input){ userErrors{ message } } }';
+const PICKED_M='mutation($fulfillment:FulfillmentInput!){ fulfillmentCreate(fulfillment:$fulfillment){ fulfillment{ id } userErrors{ message } } }';
+async function markPickup(o,step){
+  if(state.pickupBusy||!o.pickup||!o.pickup.length) return;
+  const ready=step==='ready', parts=o.pickup.map(id=>({fulfillmentOrderId:id}));
+  state.pickupBusy=o.id; setLog(ready?'Telling Shopify '+o.name+' is ready for pickup…':'Telling Shopify '+o.name+' was picked up…'); route();
+  try{
+    const r=await api('POST','/api/shopify',ready?{query:READY_M,variables:{input:{lineItemsByFulfillmentOrder:parts}}}:{query:PICKED_M,variables:{fulfillment:{lineItemsByFulfillmentOrder:parts,notifyCustomer:false}}});
+    const top=(r.errors||[]).map(e=>e.message).join('; ');
+    if(top) throw {message:/access|denied|scope|permission/i.test(top)?'Shopify would not let Label Press change this order. In your Shopify app, add the permission write_merchant_managed_fulfillment_orders, then open Setup here and connect again.':'Shopify said: '+top};
+    const out=(r.data||{})[ready?'fulfillmentOrderLineItemsPreparedForPickup':'fulfillmentCreate'], errs=((out&&out.userErrors)||[]).map(e=>e.message).join('; ');
+    // "Already" means it was done in Shopify itself; either way the order is where the person wanted it.
+    if(!out||(errs&&!/already/i.test(errs))) throw {message:errs?'Shopify said: '+errs:'Shopify did not confirm the change. Check the order in Shopify.'};
+    const rec={...(state.pickup[o.num]||{}),name:o.name,[ready?'ready':'picked']:Date.now()}; state.pickup[o.num]=rec;
+    if(db) queueWrite('k:'+o.num,()=>db.doc('pickup/'+o.num).set(rec),0);
+    setLog(ready?o.name+' is marked ready for pickup. Shopify lets the customer know.':o.name+' is marked picked up.','good');
+  }catch(e){ setLog((e&&e.message)||'Could not reach Shopify. Nothing was changed.','bad'); }
+  state.pickupBusy=null; route();
+}
+function shopifyErrorText(e){ return (e&&e.code==='local') ? e.message : 'Could not load from Shopify: '+((e&&e.message)||'unknown error'); }
+const ORDERS_Q='query($first:Int!,$after:String,$q:String){ orders(first:$first, after:$after, sortKey: CREATED_AT, reverse:true, query:$q){ nodes{ id name createdAt displayFulfillmentStatus cancelledAt customer{displayName firstName lastName} shippingAddress{name firstName city provinceCode} fulfillmentOrders(first:5){nodes{id status deliveryMethod{methodType}}} lineItems(first:50){nodes{ id title currentQuantity variantTitle product{id} variant{selectedOptions{name value}} }} } pageInfo{hasNextPage endCursor} } }';
+const ORDER_QS=[ORDERS_Q, ORDERS_Q.replace(' fulfillmentOrders(first:5){nodes{id status deliveryMethod{methodType}}}',''), ORDERS_Q.replace(' fulfillmentOrders(first:5){nodes{id status deliveryMethod{methodType}}}','').replace(' customer{displayName firstName lastName}','')];
+ORDER_QS.push(ORDER_QS[2].replace(' shippingAddress{name firstName city provinceCode}',''));
+const PRODUCTS_Q='query($first:Int!,$after:String){ products(first:$first, after:$after, sortKey: TITLE){ nodes{ id title status options{name values} } pageInfo{hasNextPage endCursor} } }';
+// Packing slips want the street address and the order note. If Shopify will not give them, orders load without.
+const withSlipFields=q=>q.replace('shippingAddress{name firstName city provinceCode}','shippingAddress{name firstName company address1 address2 city provinceCode zip}').replace(' cancelledAt',' cancelledAt note');
+// Shipping: what Shopify holds for each shipment of an order, which is where it stands and the tracking that was
+// entered for it. Asked for on its own, after the orders, so a store that will not answer it still gets its orders.
+const SHIP_Q='query($first:Int!,$after:String,$q:String){ orders(first:$first, after:$after, sortKey: CREATED_AT, reverse:true, query:$q){ nodes{ id fulfillments(first:5){ status displayStatus createdAt deliveredAt trackingInfo(first:5){company number url} } } pageInfo{hasNextPage endCursor} } }';
+// Shopify's own names for where a shipment stands. One it has nothing more to say about is just Shipped.
+const SHIP_WORDS={LABEL_PURCHASED:'Label purchased',LABEL_PRINTED:'Label printed',CARRIER_PICKED_UP:'Picked up by carrier',IN_TRANSIT:'In transit',OUT_FOR_DELIVERY:'Out for delivery',DELIVERED:'Delivered',
+  ATTEMPTED_DELIVERY:'Attempted delivery',NOT_DELIVERED:'Not delivered',DELAYED:'Delayed',FAILURE:'Delivery failed'};
+const SHIP_TROUBLE=['ATTEMPTED_DELIVERY','NOT_DELIVERED','DELAYED','FAILURE'];
+const shipments=n=>(n.fulfillments||[]).filter(f=>f&&f.status!=='CANCELLED'&&f.displayStatus!=='CANCELED'&&f.displayStatus!=='LABEL_VOIDED').map(f=>({status:f.displayStatus||'',at:f.createdAt,delivered:f.deliveredAt,
+  tracks:(f.trackingInfo||[]).filter(t=>t&&(t.number||t.url)).map(t=>({company:t.company||'',number:t.number||'',url:/^https?:\/\//i.test(t.url||'')?t.url:''}))}));
+async function loadShipping(q){
+  const by=new Map();
+  try{ let after=null; for(let page=0;page<4;page++){ const d=await shopify(SHIP_Q,{q},50,after); for(const n of d.orders.nodes) by.set(n.id,shipments(n)); if(!d.orders.pageInfo.hasNextPage) break; after=d.orders.pageInfo.endCursor; } }
+  catch(e){ console.warn('Shipping status was not loaded:',(e&&e.message)||e); }
+  for(const o of state.orders) o.ship=by.get(o.id)||[];
+}
+// Subscriptions. An item bought on a subscription carries the plan it was bought on, and the subscriptions app
+// tags the order ("Subscription First Order" on a subscriber's first one). Asked for on its own, alongside the
+// orders, so a store that will not answer it still gets its orders, just with nothing marked as a subscription.
+// The subscriptions themselves (who renews when) belong to the subscriptions app and cannot be read from here.
+const SUB_Q='query($first:Int!,$after:String,$q:String){ orders(first:$first, after:$after, sortKey: CREATED_AT, reverse:true, query:$q){ nodes{ id tags lineItems(first:50){nodes{ id sellingPlan{name sellingPlanId} }} } pageInfo{hasNextPage endCursor} } }';
+// How often a plan delivers ("Every 2 months"), which its name only says along with the discount. One more
+// question, asked once per plan while the page is open; if Shopify refuses it, {delivery} is left blank.
+const PLAN_Q='query($ids:[ID!]!){ nodes(ids:$ids){ ... on SellingPlan{ id category deliveryPolicy{ ... on SellingPlanRecurringDeliveryPolicy{ interval intervalCount } } } } }';
+const planInfo=new Map();
+const everyText=p=>{ const unit={DAY:'day',WEEK:'week',MONTH:'month',YEAR:'year'}[p&&p.interval], n=(p&&p.intervalCount)||0; return unit&&n>0?(n===1?'Every '+unit:'Every '+n+' '+unit+'s'):''; };
+async function loadSubs(q){
+  const by=new Map();
+  try{ let after=null; for(let page=0;page<4;page++){ const d=await shopify(SUB_Q,{q},50,after); for(const n of d.orders.nodes) by.set(n.id,n); if(!d.orders.pageInfo.hasNextPage) break; after=d.orders.pageInfo.endCursor; } }
+  catch(e){ console.warn('Subscriptions were not loaded:',(e&&e.message)||e); return by; }
+  const ids=[...new Set([...by.values()].flatMap(n=>((n.lineItems||{}).nodes||[]).map(l=>l.sellingPlan&&l.sellingPlan.sellingPlanId)))].filter(id=>id&&!planInfo.has(id));
+  if(ids.length&&!state.noPlanInfo){
+    try{ const d=await shopify(PLAN_Q,{ids}); for(const pl of d.nodes||[]) if(pl&&pl.id) planInfo.set(pl.id,{every:everyText(pl.deliveryPolicy),kind:pl.category||''}); for(const id of ids) if(!planInfo.has(id)) planInfo.set(id,{every:'',kind:''}); }
+    catch(e){ if(/access|denied|scope|permission/i.test((e&&e.message)||'')) state.noPlanInfo=true; console.warn('How often each subscription delivers was not loaded:',(e&&e.message)||e); }
+  }
+  return by;
+}
+// Marks an order's subscription items and whether it is the subscriber's first order. A plan that is a pre-order
+// or a try-before-you-buy is not a subscription and is left unmarked.
+function withSubs(o,n){
+  const plans=new Map((((n||{}).lineItems||{}).nodes||[]).map(l=>[l.id,l.sellingPlan])), tags=(n&&n.tags)||[];
+  for(const l of o.lines){ const pl=plans.get(l.id), info=(pl&&planInfo.get(pl.sellingPlanId))||{}, other=info.kind==='PRE_ORDER'||info.kind==='TRY_BEFORE_YOU_BUY';
+    l.plan=(pl&&!other&&pl.name)||''; l.delivery=l.plan?info.every||'':''; }
+  o.sub=o.lines.some(l=>l.plan); o.subFirst=o.sub&&tags.some(t=>/subscription/i.test(t)&&/first/i.test(t));
+}
+function mapOrder(n){
+  const fo=((n.fulfillmentOrders||{}).nodes||[]).map(x=>x.deliveryMethod&&x.deliveryMethod.methodType).find(Boolean);
+  const method=METHODS[fo]?fo:(state.qLevel>=3?'':(n.shippingAddress?'SHIPPING':'PICK_UP')), cu=n.customer||{}, sa=n.shippingAddress||{};
+  // The parts of the order waiting to be picked up; marking it ready or picked up is done to these.
+  const pickup=((n.fulfillmentOrders||{}).nodes||[]).filter(x=>x.id&&x.deliveryMethod&&x.deliveryMethod.methodType==='PICK_UP'&&(x.status==='OPEN'||x.status==='IN_PROGRESS')).map(x=>x.id);
+  return {id:n.id,num:n.id.split('/').pop(),name:n.name,createdAt:n.createdAt,status:n.displayFulfillmentStatus,pickup,
+    customer:cu.displayName||sa.name||'',first:cu.firstName||'',last:cu.lastName||'',recipient:sa.name||'',recipientFirst:sa.firstName||'',city:sa.city||'',state:sa.provinceCode||'',method,note:n.note||'',
+    address:[sa.name,sa.company,sa.address1,sa.address2,[[sa.city,sa.provinceCode].filter(Boolean).join(', '),sa.zip].filter(Boolean).join(' ')].filter(Boolean).join('\n'),
+    lines:((n.lineItems||{}).nodes||[]).filter(l=>l.currentQuantity>0).map(l=>({id:l.id,title:l.title||'',variant:l.variantTitle||'',qty:l.currentQuantity,productId:l.product?l.product.id:'',opts:(l.variant&&l.variant.selectedOptions)||[]}))};
+}
+async function loadOrders(){
+  try{ state.shop=await api('GET','/api/status'); }catch(e){ state.ordersState='error'; state.ordersError=e.message; route(); return; }
+  if(!state.shop.configured){ state.ordersState='setup'; state.orders=[]; state.selected=new Set(); route(); return; }
+  state.ordersState='loading'; state.ordersError=null; route();
+  try{
+    const days=state.filter==='7'?7:state.filter==='30'?30:0;
+    const q=days?'created_at:>='+new Date(Date.now()-days*864e5).toISOString().slice(0,10):'fulfillment_status:unfulfilled status:open';
+    const all=[]; let after=null; const subs=loadSubs(q);
+    for(let page=0;page<4;page++){ let d; for(;;){ try{ const ask=ORDER_QS[state.qLevel||0]; d=await shopify(state.noSlipFields?ask:withSlipFields(ask),{q},50,after); break; }catch(e){ if(!state.noSlipFields){ state.noSlipFields=true; continue; } if((state.qLevel||0)<ORDER_QS.length-1&&/access|denied|scope|permission/i.test((e&&e.message)||'')){ state.qLevel=(state.qLevel||0)+1; continue; } throw e; } } all.push(...d.orders.nodes); if(!d.orders.pageInfo.hasNextPage) break; after=d.orders.pageInfo.endCursor; }
+    const marked=all.filter(n=>!n.cancelledAt).map(mapOrder).filter(o=>o.lines.length), sub=await subs;
+    for(const o of marked) withSubs(o,sub.get(o.id));
+    state.orders=marked;
+    state.selected=new Set(state.orders.filter(o=>!labelsPrinted(o)).map(o=>o.id));
+    if(days) await loadShipping(q); // an unfulfilled order has not shipped, so that list has nothing to ask about
+    state.ordersState='ok'; state.ordersAt=Date.now();
+    if(!state.productsLoaded){ state.productsLoaded=true; loadProducts(); }
+  }catch(e){ state.ordersState='error'; state.ordersError=shopifyErrorText(e); }
+  route();
+}
+async function loadProducts(){
+  if(!mcp) return;
+  try{ const all=[]; let after=null;
+    for(let page=0;page<5;page++){ const d=await shopify(PRODUCTS_Q,{},100,after); all.push(...d.products.nodes); if(!d.products.pageInfo.hasNextPage) break; after=d.products.pageInfo.endCursor; }
+    state.products=all.map(p=>({id:p.id,title:p.title,status:p.status,options:(p.options||[]).map(o=>({name:o.name,values:o.values||[]}))})); LS.set('products',state.products); state.productsError=null;
+  }catch(e){ state.productsError=shopifyErrorText(e); }
+  if(location.hash==='#products') route();
+}
+
+// ---------- designs ----------
+// A new label starts with nothing on it: a 4 × 6 to resize and fill.
+function starterDesign(){ return {id:uid(),created:Date.now(),name:'New 4 × 6 label',w:4,h:6,artId:'',fields:[]}; }
+// A packing slip is its paper's width; h is only the height its positions are measured against.
+function starterSlip(){
+  const F=(text,x,y,size,o)=>({id:uid(),text,x,y,size,font:'Helvetica',bold:false,align:'left',color:'#000000',rot:0,maxW:0,upper:false,...o});
+  return {id:uid(),created:Date.now(),kind:'slip',name:'Packing slip',w:2.83,h:11,artId:'',fields:[
+    F('{order}',.5,.02,24,{align:'center',bold:true}), F('{order_date}',.5,.058,9,{align:'center'}),
+    F('SHIP TO',.04,.078,8,{bold:true}), F('{address}',.04,.092,11),
+    F('{items}',.04,.114,11,{wrap:true,wrapW:92}), F('{note}',.04,.136,9,{italic:true,wrap:true,wrapW:92}),
+    F('Thank you!',.5,.158,11,{align:'center'})]};
+}
+// A new box label starts empty too.
+function starterBox(){ return {id:uid(),created:Date.now(),kind:'box',name:'Box label',w:4,h:6,artId:'',fields:[]}; }
+function starterRoast(){
+  const F=(text,x,y,size,o)=>({id:uid(),text,x,y,size,font:'Helvetica',bold:false,align:'left',color:'#000000',rot:0,maxW:0,upper:false,...o});
+  return {id:uid(),created:Date.now(),kind:'roast',name:'What to roast',w:2.83,h:11,artId:'',fields:[
+    F('WHAT TO ROAST',.5,.02,16,{align:'center',bold:true}), F('{now} · {orders}',.5,.05,9,{align:'center'}),
+    F('{box} {coffee}\n{bags}\n{green} green → {roasted} roasted',.04,.075,11,{wrap:true,wrapW:92,each:true}),
+    F('All coffee: {total_green} green → {total_roasted} roasted',.04,.115,10,{bold:true,wrap:true,wrapW:92}),
+    F('{not_counted}',.04,.14,9,{italic:true,wrap:true,wrapW:92})]};
+}
+function addDesign(d){ state.designs.push(d); state.editing=d.id; state.fieldSel=d.fields[0]?d.fields[0].id:null; if(!isSlip(d)&&!isBox(d)&&!state.cfg.fallback){ state.cfg.fallback=d.id; saveCfg(); } saveDesign(d); defaultPrinters(); }
+const designOptions=()=>[['none','No label'],...labelDesigns().map(d=>[d.id,d.name+' ('+trimNum(d.w)+' × '+trimNum(d.h)+' in)'])];
+
+// ---------- text groups ----------
+function openGroups(){
+  const groups=state.cfg.groups||(state.cfg.groups=[]), body=h('div',{class:'col'}), dlg=h('dialog',{class:'confirm sheet'},body);
+  const show=(...kids)=>body.replaceChildren(...kids.flat().filter(Boolean));
+  const texts=g=>{ const n=g.items.filter(t=>t.trim()).length; return n+(n===1?' text':' texts'); };
+  const done=()=>h('div',{class:'row',style:'justify-content:flex-end'},h('button',{class:'primary',onclick:()=>dlg.close()},'Done'));
+  const list=()=>show(
+    h('div',{class:'row'},h('h2',{class:'grow'},'Text groups'),h('button',{onclick:()=>{ const g={id:uid(),name:'',items:['']}; groups.push(g); saveCfg(); edit(g); }},'New group')),
+    groups.map(g=>h('div',{class:'itemrow'},
+      h('button',{class:'pick',onclick:()=>edit(g)},h('span',{text:(groupName(g)?'{'+groupName(g)+'}':'(no name)')+' · '+texts(g)})),
+      iconBtn('trash','Remove this group',()=>confirmRemove('Remove the group "'+(groupName(g)||'(no name)')+'" and its '+texts(g)+'?',()=>{ groups.splice(groups.indexOf(g),1); saveCfg(); list(); }),'danger'))),
+    !groups.length&&h('p',{class:'muted small'},'No groups yet.'),
+    done());
+  // One row per text, so it is plain where one ends and the next begins. Return inside a row is a line break in that text.
+  // A pasted or typed list, split into texts: one per line, or (blocks) at blank lines so a text can run over
+  // several lines. Left unsaid, blank lines decide. A leading bullet or "1." is dropped; "1 John 4:8" is left alone.
+  const splitList=(raw,blocks=/\n[ \t]*\n/.test(raw))=>(blocks?raw.split(/\n[ \t]*\n+/):raw.split('\n')).map(x=>x.replace(/^\s*(?:[-•*]\s+|\d+[.)]\s+)/,'').trim()).filter(Boolean);
+  // Import: add many texts at once from a pasted list or a plain text file. Ones the group already has are skipped.
+  const importList=g=>{
+    // How the list is laid out is asked, never guessed: a stray blank line in a one-per-line list would otherwise glue lines together.
+    let blocks=false; const parts=()=>splitList(box.value,blocks);
+    const have=()=>new Set(g.items.map(t=>t.trim()).filter(Boolean)), fresh=()=>{ const seen=have(); return parts().filter(t=>!seen.has(t)&&seen.add(t)); };
+    const note=h('p',{class:'small muted'}), go=h('button',{class:'primary',id:'g-import-go',onclick:()=>{ const add=fresh(); g.items=[...g.items.filter(t=>t.trim()),...add]; saveCfg(); edit(g); }});
+    const sync=()=>{ const all=parts(), add=fresh(), dup=all.length-add.length; go.disabled=!add.length; go.textContent=add.length?'Add '+add.length+(add.length===1?' text':' texts'):'Add texts';
+      note.textContent=!all.length?'':'Found '+all.length+(all.length===1?' text':' texts')+(dup?'; '+dup+(dup===1?' is':' are')+' already in the group or repeated, and will be skipped':'')+'. The first one reads: "'+all[0].replace(/\s+/g,' ').slice(0,90)+(all[0].length>90?'…':'')+'"'; };
+    const box=h('textarea',{id:'g-import',rows:'12',placeholder:'For God so loved the world… - John 3:16\nThe Lord is my shepherd; I shall not want. - Psalm 23:1',oninput:sync});
+    const file=h('input',{type:'file',accept:'.txt,text/plain',hidden:true,onchange:async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; box.value=(box.value.trim()?box.value.replace(/\s+$/,'')+'\n':'')+await f.text(); sync(); }});
+    show(
+      h('div',{class:'row'},h('button',{class:'ghost',onclick:()=>edit(g)},'← '+(groupName(g)||'Back'))),
+      h('div',{class:'row'},h('h2',{class:'grow'},'Import a list'),h('button',{onclick:()=>file.click()},'Choose a text file')),
+      field('How the list is laid out',sel([['line','Each line is one text'],['block','A blank line between each text (a text can run over several lines)']],'line',v=>{ blocks=v==='block'; sync(); },{id:'g-import-how'})),
+      box,file,note,
+      h('div',{class:'row',style:'justify-content:flex-end'},h('button',{onclick:()=>edit(g)},'Cancel'),go));
+    sync(); box.focus();
+  };
+  const edit=(g,focus)=>{
+    if(!g.items.length) g.items=[''];
+    const warn=h('div',{class:'note warn',hidden:true}), count=h('p',{class:'small muted'});
+    const sync=()=>{ const bad=!groupName(g)||nameTaken(g); warn.hidden=!bad; warn.textContent=!groupName(g)?'Give the group a name.':'That name is already a fill-in word. Pick another name.';
+      count.textContent=texts(g)+(bad?'':'. On a label, {'+groupName(g)+'} becomes one of them.'); };
+    const lines=t=>Math.min(8,Math.max(2,t.split('\n').length));
+    const rowsEl=g.items.map((t,i)=>h('div',{class:'textrow'},
+      h('textarea',{class:'g-text',rows:lines(t),value:t,'aria-label':'Text '+(i+1),
+        oninput:e=>{ g.items[i]=e.target.value; e.target.rows=lines(e.target.value); saveCfg(); sync(); },
+        // Pasting a list drops each one into its own row: split at blank lines if there are any, otherwise at each line.
+        onpaste:e=>{ const raw=(e.clipboardData||window.clipboardData).getData('text')||'';
+          const parts=splitList(raw);
+          if(parts.length<2) return; e.preventDefault();
+          if(g.items[i].trim()) g.items.splice(i+1,0,...parts); else g.items.splice(i,1,...parts); // an empty row is replaced, a filled one keeps its text
+          saveCfg(); edit(g); }}),
+      iconBtn('trash','Remove this text',()=>{ const drop=()=>{ g.items.splice(i,1); saveCfg(); edit(g); }; g.items[i].trim()?confirmRemove('Remove this text from the group?',drop):drop(); },'danger')));
+    show(
+      h('div',{class:'row'},h('button',{class:'ghost',onclick:()=>{ g.items=g.items.filter(t=>t.trim()); saveCfg(); list(); }},'← Text groups')),
+      field('Group name',h('input',{type:'text',id:'g-name',value:g.name,maxlength:'40',placeholder:'Scripture',oninput:e=>{ g.name=e.target.value.replace(/[{}]/g,''); saveCfg(); sync(); }})),
+      warn,
+      h('div',{class:'row'},h('h2',{class:'grow'},'Texts'),h('button',{id:'g-import-open',onclick:()=>importList(g)},'Import a list'),h('button',{id:'g-add',onclick:()=>{ g.items.push(''); saveCfg(); edit(g,g.items.length-1); }},'Add text')),
+      rowsEl,count,done());
+    sync(); if(focus!=null&&rowsEl[focus]) rowsEl[focus].querySelector('textarea').focus();
+  };
+  dlg.addEventListener('close',()=>{ for(const g of groups) g.items=g.items.filter(t=>t.trim()); saveCfg(); });
+  dlg.addEventListener('close',()=>{ dlg.remove(); route(); });
+  document.body.append(dlg); dlg.showModal(); list();
+}
+
+// ---------- views ----------
+function viewPrint(){
+  const orders=shownOrders(), rows=orderUi.view==='rows', labels=labelsToPrint(), ordersSel=orders.filter(o=>state.selected.has(o.id));
+  const n=labels.length, slips=slipDesigns(), slipD=slipDesign(), m=ordersSel.length, boxJobs=ordersSel.filter(boxFor).map(o=>({design:boxFor(o),data:slipData(o),order:o})), bx=boxJobs.length;
+  // One Print button, in place of a top row that had grown to six buttons. It opens a
+  // short list of what can print for the ticked orders, each with a tick; Print there sends the ticked kinds one
+  // after another, in the order of the work. The ticks are remembered on this computer.
+  const slipJobs=slipD?ordersSel.map(o=>({design:slipD,data:slipData(o),order:o})):[];
+  const kinds=[
+    {key:'roast',name:'Roast sheet',what:'roast sheet',count:m&&roastList(ordersSel).coffees.length?1:0,jobs:()=>[{design:roastSheet(),data:roastData(ordersSel),order:SAMPLE_ORDER}],done:()=>{}},
+    {key:'labels',name:'Labels',count:n,jobs:()=>labels,done:()=>{ const per=new Map(); for(const l of labels) per.set(l.order,(per.get(l.order)||0)+1); for(const [o,c] of per) markPrinted(o,c); for(const o of per.keys()) state.selected.delete(o.id); }},
+    boxDesigns().length>0&&{key:'boxes',name:'Box labels',what:'box label',count:bx,jobs:()=>boxJobs,done:()=>boxJobs.forEach(j=>markBox(j.order))},
+    slipD&&{key:'slips',name:'Packing slips',what:'packing slip',count:m,jobs:()=>slipJobs,done:()=>ordersSel.forEach(markSlip)},
+  ].filter(Boolean);
+  const ticked=()=>kinds.filter(k=>printKinds[k.key]&&k.count>0);
+  const go=h('button',{class:'primary',id:'print-go',disabled:!ticked().length||state.busy,onclick:async()=>{
+    const todo=ticked(); if(!todo.length||state.busy) return;
+    state.printOpen=false; route();
+    for(const k of todo){ const ok=await sendLabels(k.jobs(),'print',null,k.what); if(!ok) break; k.done(); }
+    route();
+  }},'Print');
+  const printBtn=h('button',{class:'primary',id:'print-open','aria-haspopup':'true','aria-expanded':String(!!state.printOpen),disabled:state.busy,onclick:()=>{ state.printOpen=!state.printOpen; route(); }},'Print');
+  printBtn.insertAdjacentHTML('beforeend',iconSvg('down',16));
+  const menu=state.printOpen&&h('div',{class:'pmenu',id:'print-menu',role:'group','aria-label':'What to print'},
+    kinds.map(k=>h('label',{class:'pm-row'+(k.count?'':' off')},
+      h('input',{type:'checkbox',id:'pk-'+k.key,checked:!!printKinds[k.key]&&k.count>0,disabled:!k.count,onchange:e=>{ printKinds[k.key]=e.target.checked; LS.set('print.kinds',printKinds); go.disabled=!ticked().length||state.busy; }}),
+      h('span',{class:'grow',text:k.name}),h('span',{class:'qty',text:String(k.count)}))),
+    h('div',{class:'pm-foot'},
+      h('button',{class:'quiet',id:'export-pdf',disabled:!n||state.busy,onclick:async()=>{ state.printOpen=false; route(); await sendLabels(labels,'export'); route(); }},'Export PDF'),
+      h('span',{class:'grow'}),go));
+  const shipBtn=shipLink()&&h('button',{class:'quiet',id:'open-shipping',title:shipLink(),onclick:()=>window.open(shipLink(),'_blank','noopener')},shipName());
+  if(shipBtn) shipBtn.insertAdjacentHTML('beforeend',iconSvg('out',15));
+  const bar=h('div',{class:'panel'},
+    h('div',{class:'row end'},
+      h('button',{id:'roast-list',disabled:!m,onclick:()=>openRoast(ordersSel)},'What to roast'),
+      h('span',{class:'grow'}),
+      shipBtn,
+      h('div',{class:'pwrap',id:'print-wrap'},printBtn,menu)),
+    h('div',{id:'log',class:'note '+((state.log&&state.log.kind)||''),hidden:!state.log,role:'status'},state.log?state.log.text:''),
+    state.ordersState==='error'&&h('div',{class:'note bad'},state.ordersError),
+    state.qLevel>0&&state.ordersState==='ok'&&h('div',{class:'note'},['','Your Shopify connection cannot read fulfillment details, so an order with no shipping address counts as pickup.','Your Shopify connection cannot read customers or fulfillment details, so names come from the shipping address and an order with no shipping address counts as pickup.','Your Shopify connection cannot read customer names or addresses, so labels print without them. '][state.qLevel],h('a',{href:'#setup'},' See Setup')),
+    !labelDesigns().length&&h('div',{class:'note warn'},'You have no label designs yet. ',h('a',{href:'#designs'},'Create one in Labels'),'.'));
+  const reloadBtn=iconBtn('reload',state.ordersState==='loading'?'Loading…':'Reload orders',loadOrders); reloadBtn.id='reload-orders'; reloadBtn.disabled=state.ordersState==='loading';
+  const list=h('div',{class:'panel'},
+    h('div',{class:'row'},h('h2',{class:'grow'},'Orders'),
+      !rows&&orders.length>1&&h('button',{class:'ghost',onclick:()=>{ state.selected=new Set(state.orders.map(o=>o.id)); route(); }},'Select all'),
+      !rows&&orders.length>1&&h('button',{class:'ghost',onclick:()=>{ state.selected=new Set(); route(); }},'Select none'),
+      sel([['unfulfilled','Unfulfilled orders'],['7','Last 7 days'],['30','Last 30 days']],state.filter,v=>{state.filter=v;loadOrders();},{id:'order-filter','aria-label':'Show'}),
+      reloadBtn,
+      orders.length>0&&viewSwitch()),
+    !state.orders.length&&state.ordersState==='ok'&&h('p',{class:'muted'},'No orders to print right now.'),
+    !state.orders.length&&state.ordersState==='setup'&&h('p',{},'Connect your Shopify store and your orders will show up here. ',h('a',{href:'#setup'},'Open Setup')),
+    !state.orders.length&&state.ordersState==='error'&&h('p',{class:'muted'},'Orders could not be loaded.'),
+    !state.orders.length&&state.ordersState==='loading'&&h('p',{class:'muted'},'Loading orders from Shopify…'),
+    orders.length>0&&(rows?orderTable(orders,slipD):orderTiles(orders,slipD)));
+  return [bar,list];
+}
+
+// The shipping button: a link the person sets in Setup to wherever they buy postage (a site with no way for
+// Label Press to talk to it). Only a web address is accepted; one typed without https:// gets it.
+function shipLink(){
+  const raw=((state.cfg.ship||{}).url||'').trim(); if(!raw) return '';
+  try{ const u=new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw)?raw:'https://'+raw); return (u.protocol==='https:'||u.protocol==='http:')&&u.hostname.includes('.')?u.href:''; }catch{ return ''; }
+}
+const shipName=()=>((state.cfg.ship||{}).name||'').trim()||'Open shipping';
+// The name an order ships to, when that is someone other than the customer who placed it.
+const shipsTo=o=>o.recipient&&o.customer&&o.recipient.trim().toLowerCase()!==o.customer.trim().toLowerCase()?o.recipient:'';
+// Where an order lives in the Shopify admin. The store's short name is the first part of its myshopify.com address.
+const adminUrl=o=>{ const shop=((state.shop&&state.shop.shop)||'').replace(/\.myshopify\.com$/,''); return shop&&/^\d+$/.test(o.num)?'https://admin.shopify.com/store/'+encodeURIComponent(shop)+'/orders/'+o.num:''; };
+// The Proofs button on an order: a pop-up of exactly what will print for it, ticked or not. An order's labels
+// depend only on the order itself, so they are the same here as in a print run. Its box label and its packing
+// slip follow when there is a design for them.
+function openProofs(o,slipD){
+  const ticked=state.selected.has(o.id), labels=labelsToPrint([o]), n=labels.length, boxD=boxFor(o); let slipWent=false;
+  // The print icon under a proof prints just that one: the way to replace a label that jammed or tore.
+  // One label does not make the order's labels count as printed; its packing slip does count as printed.
+  const just=(id,what,job,after)=>{ const b=iconBtn('print',what,async()=>{ if(state.busy) return; const ok=await sendLabels([job],'print',null,kindWord(job.design)); if(ok&&after) after(); }); b.id=id; return b; };
+  const dlg=h('dialog',{class:'confirm sheet wide'},
+    h('div',{class:'row'},h('h2',{class:'grow',text:o.name+(o.customer?' · '+o.customer:'')+(shipsTo(o)?' · ships to '+shipsTo(o):'')}),h('button',{class:'primary',onclick:()=>dlg.close()},'Done')),
+    !ticked&&h('div',{class:'note'},'This order is not ticked, so it will not print.'),
+    h('h3',{text:n?plural(n):'No labels'}),
+    !n&&h('p',{class:'muted'},'Nothing is set to print for this order. Choose a label for its items.'),
+    h('div',{id:'proof-log',class:'note',hidden:true,role:'status'}),
+    h('div',{class:'proofs'},labels.map((l,i)=>h('div',{class:'proof'},proofCanvas(l.design,l.data,56),h('div',{class:'cap'},h('span',{text:'Bag '+l.data.bag+' · '+l.design.name}),just('one-'+o.num+'-'+i,'Print just this label',l))))),
+    boxD&&[h('h3',{},'Box label'),h('div',{class:'proofs'},h('div',{class:'proof'},proofCanvas(boxD,slipData(o),56),h('div',{class:'cap'},h('span',{text:boxD.name}),just('one-box-'+o.num,'Print this box label',{design:boxD,data:slipData(o),order:o},()=>markBox(o)))))],
+    slipD&&[h('h3',{},'Packing slip'),h('div',{class:'proofs'},h('div',{class:'proof'},proofCanvas(slipD,slipData(o),56),h('div',{class:'cap'},h('span',{text:slipD.name}),just('one-slip-'+o.num,'Print this packing slip',{design:slipD,data:slipData(o),order:o},()=>{ markSlip(o); slipWent=true; }))))]);
+  dlg.addEventListener('click',e=>{ if(e.target===dlg) dlg.close(); });
+  dlg.addEventListener('close',()=>{ dlg.remove(); if(slipWent) route(); }); document.body.append(dlg); dlg.showModal();
+}
+// ---------- what to roast ----------
+// How much coffee the ticked orders need: the weight of every bag, added up per coffee, and the green coffee
+// that has to go into the roaster to end up with it. Coffee loses weight as it roasts (about 15%), so the
+// green weight is the roasted weight divided by what is left: at 15%, 10 lb roasted takes 11.76 lb green.
+const GRAMS={oz:28.3495,ounce:28.3495,ounces:28.3495,lb:453.592,lbs:453.592,pound:453.592,pounds:453.592,g:1,gram:1,grams:1,kg:1000,kilo:1000,kilos:1000};
+// A bag's weight, read from its size ("12 OZ", "2 lb", "1/2 lb", "340g"): the size or weight option first, then
+// the rest of the variant, then the item's name. Null when none of them says a weight.
+function bagWeight(l){
+  const size=((l.opts||[]).find(x=>/size|weight/i.test(x.name)&&!/grind/i.test(x.name))||{}).value;
+  for(const t of [size,l.variant,l.title]){
+    const m=/(\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*(ounces?|oz|pounds?|lbs?|kilos?|kg|grams?|g)\b/i.exec(t||''); if(!m) continue;
+    const unit=m[2].toLowerCase(), amount=m[1].includes('/')?m[1].split('/')[0]/m[1].split('/')[1]:+m[1];
+    if(amount>0&&isFinite(amount)) return {grams:amount*GRAMS[unit],label:m[1].replace(/\s+/g,'')+' '+m[2].toUpperCase(),metric:GRAMS[unit]===1||GRAMS[unit]===1000};
+  }
+  return null;
+}
+const roastLoss=()=>{ const v=+state.cfg.roastLoss; return isFinite(v)&&state.cfg.roastLoss!==''&&state.cfg.roastLoss!=null?Math.max(0,Math.min(40,v)):15; };
+function roastList(orders){
+  const coffees=new Map(), other=new Map(); let metric=0, bags=0;
+  for(const o of orders) for(const l of o.lines){
+    const w=bagWeight(l);
+    if(!w){ const k=l.title+(l.variant?' · '+l.variant:''); other.set(k,(other.get(k)||0)+l.qty); continue; }
+    const key=l.productId||l.title; if(!coffees.has(key)) coffees.set(key,{name:l.title,grams:0,sizes:new Map()});
+    const c=coffees.get(key); c.grams+=w.grams*l.qty; bags+=l.qty; if(w.metric) metric+=l.qty;
+    const s=c.sizes.get(w.label)||{grams:w.grams,qty:0}; s.qty+=l.qty; c.sizes.set(w.label,s);
+  }
+  return {coffees:[...coffees.values()].sort((a,b)=>a.name.localeCompare(b.name)),other:[...other],metric:metric*2>bags};
+}
+const roastWeight=(list,g)=>list.metric?(g>=1000?(g/1000).toFixed(2)+' kg':Math.round(g)+' g'):(g/453.592).toFixed(2)+' lb';
+const roastBags=c=>[...c.sizes].sort((a,b)=>a[1].grams-b[1].grams).map(([label,x])=>x.qty+' × '+label).join(' · ');
+// The same list as the words a roast sheet is filled in with: some for the whole run, and __rows, one set per coffee.
+function roastData(orders){
+  const list=roastList(orders), keep=1-roastLoss()/100, w=g=>roastWeight(list,g), total=list.coffees.reduce((n,c)=>n+c.grams,0), count=c=>[...c.sizes.values()].reduce((n,x)=>n+x.qty,0);
+  return {roast_date:fmtDate(today(),state.cfg.dateFormat),now:fmtDate(today(),state.cfg.dateFormat),orders:plural(orders.length,'order'),loss:trimNum(roastLoss())+'%',
+    total_green:w(total/keep),total_roasted:w(total),total_bags:String(list.coffees.reduce((n,c)=>n+count(c),0)),
+    not_counted:list.other.length?'Not counted: '+list.other.map(([name,qty])=>qty+' × '+name).join(' · '):'',
+    __rows:list.coffees.map(c=>({box:CHECK.trim(),coffee:c.name,coffee_short:c.name.includes(': ')?c.name.split(': ').slice(1).join(': '):c.name,bags:roastBags(c),bag_count:String(count(c)),green:w(c.grams/keep),roasted:w(c.grams)})),
+    __opts:{},__order:'roast',__bag:0};
+}
+// The roast sheet that prints. The first time, a plain one is made to start from.
+function roastSheet(){ let d=roastDesign(); if(!d){ const tab=state.editing, on=state.fieldSel; d=starterRoast(); addDesign(d); state.editing=tab; state.fieldSel=on; } return d; }
+function openRoast(orders){
+  const list=roastList(orders), table=h('div',{class:'rtable',id:'roast-table'});
+  const weight=g=>roastWeight(list,g);
+  // Print sends the sheet as it is designed; the first time, a plain one is made to start from. Its design is
+  // changed in the Packing slips tab, where roast sheets sit beside the packing slips.
+  const sheet=roastSheet;
+  const printBtn=h('button',{class:'primary',id:'roast-print',disabled:!list.coffees.length,onclick:async()=>{ if(state.busy) return; printBtn.disabled=true; await sendLabels([{design:sheet(),data:roastData(orders),order:SAMPLE_ORDER}],'print',null,'roast sheet'); printBtn.disabled=false; }},'Print');
+  const many=roastDesigns().length>1;
+  const draw=()=>{ const keep=1-roastLoss()/100, total=list.coffees.reduce((n,c)=>n+c.grams,0);
+    table.replaceChildren(...['Coffee','Bags','Roasted','Green to roast'].map((t,i)=>h('div',{class:'hd'+(i>1?' n':''),text:t})),
+      ...list.coffees.flatMap(c=>[h('div',{text:c.name}),
+        h('div',{class:'muted',text:roastBags(c)}),
+        h('div',{class:'n',text:weight(c.grams)}),h('div',{class:'n',text:weight(c.grams/keep)})]),
+      ...(list.coffees.length>1?[h('div',{class:'sum',text:'All coffee'}),h('div',{class:'sum'}),h('div',{class:'sum n',text:weight(total)}),h('div',{class:'sum n',text:weight(total/keep)})]:[])); };
+  const dlg=h('dialog',{class:'confirm sheet wide'},
+    h('div',{class:'row'},h('h2',{class:'grow',text:'What to roast for '+plural(orders.length,'order')}),
+      many&&sel(roastDesigns().map(x=>[x.id,x.name]),roastDesign().id,v=>{ state.cfg.roastDesign=v; saveCfg(); },{id:'roast-design','aria-label':'Roast sheet to print',style:'width:300px;max-width:100%'}),
+      printBtn,h('button',{onclick:()=>dlg.close()},'Done')),
+    h('div',{id:'proof-log',class:'note',hidden:true,role:'status'}),
+    h('div',{class:'row end',style:'margin:12px 0'},field('Weight lost in roasting (%)',h('input',{type:'number',id:'roast-loss',min:'0',max:'40',step:'0.5',value:roastLoss(),oninput:e=>{ state.cfg.roastLoss=e.target.value===''?'':+e.target.value; saveCfg(); draw(); }}))),
+    list.coffees.length?table:h('p',{class:'muted'},'None of the ticked orders has a bag with a weight in its size.'),
+    list.other.length>0&&[h('h3',{},'Not counted: no weight in the size'),h('p',{class:'small muted',id:'roast-other',text:list.other.map(([name,qty])=>qty+' × '+name).join(' · ')})]);
+  draw();
+  dlg.addEventListener('click',e=>{ if(e.target===dlg) dlg.close(); });
+  dlg.addEventListener('close',()=>dlg.remove()); document.body.append(dlg); dlg.showModal();
+}
+// The tags on an order: whether it is a subscription, when its labels printed, and how far along a pickup order is.
+const shortDay=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const pickupOf=o=>state.pickup[o.num]||{};
+function orderPills(o){
+  const pr=labelsPrinted(o), pk=pickupOf(o);
+  return [o.sub&&h('span',{class:'pill',title:[...new Set(o.lines.map(l=>l.plan).filter(Boolean))].join('\n'),text:'Subscription'}),
+    pr&&h('span',{class:'pill done',text:'Printed '+shortDay(pr.at)}),
+    o.method==='PICK_UP'&&pk.picked?h('span',{class:'pill done',text:'Picked up '+shortDay(pk.picked)})
+    :o.method==='PICK_UP'&&pk.ready?h('span',{class:'pill done',text:'Ready for pickup '+shortDay(pk.ready)}):null,
+    ...shipPills(o)].filter(Boolean);
+}
+// Where each shipment of the order stands. Pickup orders have their own pills.
+function shipPills(o){
+  if(o.method==='PICK_UP') return [];
+  const seen=new Set(), out=[];
+  for(const s of o.ship||[]){
+    const text=s.status==='DELIVERED'?'Delivered'+(s.delivered?' '+shortDay(s.delivered):''):SHIP_WORDS[s.status]||((o.method==='SHIPPING'?'Shipped':'Fulfilled')+(s.at?' '+shortDay(s.at):''));
+    if(!seen.has(text)){ seen.add(text); out.push(h('span',{class:'pill '+(SHIP_TROUBLE.includes(s.status)?'warn':'done'),text})); }
+  }
+  return out;
+}
+// Where the order is going, as "Wellington, FL". Once it has shipped, that is the link to the carrier's own
+// tracking page (the link is Shopify's). Any further tracking follows by carrier and number, and tracking
+// Shopify has no link for is plain text.
+function orderPlace(o){
+  if(o.method==='PICK_UP') return [];
+  const place=[o.city,o.state].filter(Boolean).join(', '), seen=new Set(), name=t=>[t.company,t.number].filter(Boolean).join(' ')||'Tracking';
+  const all=(o.ship||[]).flatMap(s=>s.tracks).filter(t=>{ const k=name(t)+' '+t.url; return !seen.has(k)&&!!seen.add(k); }), main=place&&all.find(t=>t.url);
+  const link=(t,text)=>h('a',{class:'track',href:t.url,target:'_blank',rel:'noopener',title:'Track '+name(t)+', in a new tab'},text);
+  return [place&&(main?link(main,place):h('span',{text:place})),...all.filter(t=>t!==main).map(t=>t.url?link(t,name(t)):h('span',{text:name(t)}))].filter(Boolean);
+}
+// The next step for a pickup order: mark it ready, then mark it picked up. Both ask first.
+function pickupButton(o){
+  const pk=pickupOf(o), busy=state.pickupBusy===o.id;
+  if(o.method!=='PICK_UP'||pk.picked||(!pk.ready&&!(o.pickup&&o.pickup.length))) return null;
+  return pk.ready
+    ?h('button',{class:'sm',id:'picked-'+o.num,disabled:!!state.pickupBusy,onclick:()=>confirmAsk('Mark '+o.name+' as picked up? This completes the order in Shopify.','Mark as picked up','primary',()=>markPickup(o,'picked'))},busy?'Marking…':'Mark as picked up')
+    :h('button',{class:'sm',id:'ready-'+o.num,disabled:!!state.pickupBusy,onclick:()=>confirmAsk('Mark '+o.name+' ready for pickup? Shopify will let '+(o.customer||'the customer')+' know.','Ready for pickup','primary',()=>markPickup(o,'ready'))},busy?'Marking…':'Ready for pickup');
+}
+
+// ---------- the order list ----------
+// The Print tab lists orders as rows (a table) or as tiles (cards). Which of the two, how the list is sorted
+// and how wide the table's columns are belong to the person looking, so they are kept in this browser, not
+// with the designs. The item column takes whatever room is left until a column is first dragged.
+const ORDER_COLS=[{key:'order',label:'Order',w:92},{key:'customer',label:'Customer',w:160},{key:'item',label:'Item',fill:200},
+  {key:'label',label:'Label',w:256},{key:'delivery',label:'Delivery',w:142},{key:'status',label:'Status',w:186}];
+// Which kinds are ticked in the Print list, remembered on this computer. Everything is ticked until someone unticks it.
+const printKinds={roast:true,labels:true,boxes:true,slips:true,...(LS.get('print.kinds',null)||{})};
+const orderUi={view:LS.get('orders.view','rows')==='tiles'?'tiles':'rows', sort:LS.get('orders.sort',null), cols:LS.get('orders.cols',null), scroll:0};
+if(!orderUi.sort||!ORDER_COLS.some(c=>c.key===orderUi.sort.key)) orderUi.sort={key:'order',dir:'desc'};
+if(!orderUi.cols||typeof orderUi.cols!=='object') orderUi.cols={};
+const ORDER_SORTS={
+  order:o=>+String(o.name).replace(/\D/g,'')||0,
+  customer:o=>(o.customer||'').toLowerCase(),
+  item:o=>o.lines[0].title.toLowerCase(),
+  label:o=>lineDesigns(o.lines[0]).map(d=>d.name.toLowerCase()).join(' '),
+  delivery:o=>((METHODS[o.method]||'~')+' '+(o.city||'')+' '+(o.state||'')).toLowerCase(),
+  status:o=>(o.ship||[]).length?4:pickupOf(o).picked?3:pickupOf(o).ready?2:labelsPrinted(o)?1:0,
+};
+// The orders in the order they are listed, which is also the order their labels and packing slips print in.
+// Newest first until a column heading is clicked; orders that tie stay newest first.
+function shownOrders(){
+  const f=ORDER_SORTS[orderUi.sort.key], dir=orderUi.sort.dir==='asc'?1:-1;
+  return state.orders.map((o,i)=>[f(o),i,o]).sort((a,b)=>(a[0]<b[0]?-1:a[0]>b[0]?1:0)*dir||a[1]-b[1]).map(x=>x[2]);
+}
+function viewSwitch(){
+  return h('div',{class:'seg',role:'group','aria-label':'Show orders as'},[['rows','Rows'],['tiles','Tiles']].map(([v,name])=>{
+    const b=h('button',{id:'orders-as-'+v,title:name,'aria-label':'Show orders as '+name.toLowerCase(),'aria-pressed':String(orderUi.view===v),onclick:()=>{ orderUi.view=v; LS.set('orders.view',v); route(); }});
+    b.innerHTML=iconSvg(v); return b; }));
+}
+// The parts of an order both layouts share.
+const orderTick=(o,on)=>h('input',{type:'checkbox',id:'o-'+o.num,checked:on,onchange:e=>{ e.target.checked?state.selected.add(o.id):state.selected.delete(o.id); route(); }});
+const orderQty=(l,cls)=>h('span',{class:'qty'+(l.qty>1?' many':'')+(cls?' '+cls:''),text:l.qty+' ×'});
+const openShopify=o=>window.open(adminUrl(o),'_blank','noopener');
+// One dropdown per label an item gets; any of them can be set to No label for this run.
+// The box label an order gets, in its row: the default from Setup until another, or none, is chosen here.
+const boxSelect=o=>sel(boxOptions(),(boxFor(o)||{id:'none'}).id,v=>{ state.boxPick.set(o.id,v); route(); },{'aria-label':'Box label for '+o.name,id:'bx-'+o.num});
+const lineSelects=l=>h('div',{class:'slots'},lineSlots(l).map((id,i,all)=>sel(designOptions(),id,v=>{ const next=[...all]; next[i]=v; state.overrides.set(l.id,next); route(); },
+  {'aria-label':'Label design for '+l.title+(all.length>1?', label '+(i+1)+' of '+all.length:''),id:'ld-'+l.id.split('/').pop()+(i?'-'+i:'')})));
+
+// Rows: one table row per order, with a line inside it for each item. Clicking a heading sorts by it (again
+// to turn it round). Dragging the right edge of a heading changes that column's width: every column is pinned
+// at the width it has when the drag starts, so only the dragged one changes and the ones after it slide over.
+function orderTable(orders,slipD){
+  const B=boxDesigns().length>0?1:0;   // once there is a box label, each order has one more line under its items: its box label
+  const tpl=()=>'40px '+ORDER_COLS.map(c=>orderUi.cols[c.key]?orderUi.cols[c.key]+'px':c.fill?'minmax('+c.fill+'px,1fr)':c.w+'px').join(' ')+' max-content '+(orderUi.cols.item?'minmax(0,1fr)':'0px');
+  const grid=h('div',{class:'otable',style:'grid-template-columns:'+tpl()}), heads={}, ACTS=ORDER_COLS.length+2, END=ACTS+1;   // the buttons' column, then the spacer that takes up the slack: two columns, never one (the spacer on top swallows the clicks)
+  const all=orders.every(o=>state.selected.has(o.id)), some=orders.some(o=>state.selected.has(o.id));
+  const allBox=h('input',{type:'checkbox',id:'o-all','aria-label':'Tick every order',checked:all,onchange:e=>{ state.selected=new Set(e.target.checked?state.orders.map(o=>o.id):[]); route(); }});
+  allBox.indeterminate=some&&!all;
+  grid.append(h('div',{class:'oh'},allBox));
+  for(const c of ORDER_COLS){
+    const sorted=orderUi.sort.key===c.key, asc=orderUi.sort.dir==='asc';
+    const btn=h('button',{class:'osort',id:'sort-'+c.key,title:'Sort by '+c.label.toLowerCase(),onclick:()=>{ orderUi.sort={key:c.key,dir:sorted&&asc?'desc':'asc'}; LS.set('orders.sort',orderUi.sort); route(); }},h('span',{text:c.label}));
+    if(sorted) btn.insertAdjacentHTML('beforeend',iconSvg(asc?'up':'down',13));
+    const grip=h('span',{class:'ogrip',id:'grip-'+c.key,title:'Drag to change the width. Double-click to set it back.'});
+    grip.addEventListener('pointerdown',e=>{
+      if(e.button) return; e.preventDefault();
+      for(const k of ORDER_COLS) orderUi.cols[k.key]=Math.round(heads[k.key].getBoundingClientRect().width);
+      const from=orderUi.cols[c.key], x0=e.clientX; grid.style.gridTemplateColumns=tpl(); grip.classList.add('on'); grip.setPointerCapture(e.pointerId);
+      const move=ev=>{ orderUi.cols[c.key]=Math.max(56,Math.min(720,Math.round(from+ev.clientX-x0))); grid.style.gridTemplateColumns=tpl(); };
+      const done=()=>{ grip.classList.remove('on'); grip.removeEventListener('pointermove',move); grip.removeEventListener('pointerup',done); grip.removeEventListener('pointercancel',done); LS.set('orders.cols',orderUi.cols); };
+      grip.addEventListener('pointermove',move); grip.addEventListener('pointerup',done); grip.addEventListener('pointercancel',done);
+    });
+    grip.addEventListener('dblclick',()=>{ delete orderUi.cols[c.key]; LS.set('orders.cols',orderUi.cols); grid.style.gridTemplateColumns=tpl(); });
+    grid.append(heads[c.key]=h('div',{class:'oh','data-sorted':sorted||null},btn,grip));
+  }
+  grid.append(h('div',{class:'oh'}),h('div',{class:'oh',style:'padding:0'}));
+  let r=2;
+  const at=(col,row,span,el)=>{ el.style.gridColumn=col; el.style.gridRow=row+' / span '+span; return el; };
+  for(const o of orders){
+    const on=state.selected.has(o.id), items=o.lines.length, n=items+B, off=on?'':' off', to=shipsTo(o);
+    const proofs=iconBtn('eye','See what will print for '+o.name,()=>openProofs(o,slipD)); proofs.id='proofs-'+o.num;
+    const shop=adminUrl(o)&&iconBtn('out','Open '+o.name+' in Shopify',()=>openShopify(o)); if(shop) shop.id='shopify-'+o.num;
+    grid.append(
+      at(1,r,n,h('div',{class:'oc'},h('div',{class:'l1'},orderTick(o,on)))),
+      at(2,r,n,h('label',{class:'oc'+off,for:'o-'+o.num},h('div',{class:'l1 onum',text:o.name}),h('div',{class:'l2',text:shortDay(o.createdAt)}))),
+      at(3,r,n,h('label',{class:'oc'+off,for:'o-'+o.num},h('div',{class:'l1'},h('span',{text:o.customer||'No customer name'})),to&&h('div',{class:'l2',text:'Ships to '+to}))),
+      ...o.lines.flatMap((l,i)=>[
+        at(4,r+i,1,h('div',{class:'oc item'+off+(i?' sub':'')},orderQty(l,'l1'),h('div',{class:'l1'},h('span',{text:l.title})),l.variant&&h('div',{class:'l2',text:l.variant}))),
+        at(5,r+i,1,h('div',{class:'oc pick'+off+(i?' sub':'')},lineSelects(l)))]),
+      ...(B?[at(4,r+items,1,h('div',{class:'oc item sub'+off},h('span',{}),h('div',{class:'l1 muted'},h('span',{text:'Box label'})))),
+        at(5,r+items,1,h('div',{class:'oc pick sub'+off},boxSelect(o)))]:[]),
+      at(6,r,n,h('div',{class:'oc'+off},h('div',{class:'l1'},h('span',{text:METHODS[o.method]||'Unknown'})),orderPlace(o).map(e=>h('div',{class:'l2'},e)))),
+      at(7,r,n,h('div',{class:'oc pills'},orderPills(o),pickupButton(o))),
+      at(ACTS,r,n,h('div',{class:'oc acts'},proofs,shop||null)),
+      at(END,r,n,h('div',{class:'oc',style:'padding:0'})));
+    r+=n;
+  }
+  const wrap=h('div',{class:'otable-wrap',onscroll:e=>{ orderUi.scroll=e.target.scrollLeft; }},grid);
+  if(orderUi.scroll) queueMicrotask(()=>{ wrap.scrollLeft=orderUi.scroll; });
+  return wrap;
+}
+// Tiles: one card per order.
+function orderTiles(orders,slipD){
+  return h('div',{class:'tiles'},orders.map(o=>{
+    const on=state.selected.has(o.id), to=shipsTo(o);
+    return h('div',{class:'tile'+(on?'':' off')},
+      h('label',{class:'thead'},orderTick(o,on),h('span',{class:'onum grow',text:o.name}),h('span',{class:'small muted',text:shortDay(o.createdAt)}),
+        h('span',{class:'who'},o.customer||'No customer name',to&&h('span',{text:'Ships to '+to}))),
+      h('div',{class:'tmeta'},h('span',{class:'small muted grow'},METHODS[o.method]||'Delivery unknown',orderPlace(o).map(e=>[' · ',e])),orderPills(o)),
+      h('div',{class:'titems'},o.lines.map(l=>h('div',{class:'titem'},orderQty(l),h('div',{text:l.title}),l.variant&&h('div',{class:'small muted',text:l.variant}),lineSelects(l)))),
+      boxDesigns().length>0&&h('div',{class:'tbox'},field('Box label',boxSelect(o))),
+      h('div',{class:'tfoot'},
+        h('button',{class:'ghost sm',id:'proofs-'+o.num,onclick:()=>openProofs(o,slipD)},'Proofs'),
+        adminUrl(o)&&h('button',{class:'ghost sm',id:'shopify-'+o.num,title:'Open this order in your Shopify admin, in a new tab',onclick:()=>openShopify(o)},'Open in Shopify'),
+        pickupButton(o)));
+  }));
+}
+let stageRedraw=null, stageDelete=null, stageUndo=null;
+// Delete (or Backspace) removes whatever is selected in the design editor, unless the person is typing in a box.
+document.addEventListener('keydown',e=>{
+  if((e.key!=='Delete'&&e.key!=='Backspace')||!stageDelete||e.metaKey||e.ctrlKey||e.altKey) return;
+  if((e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))||document.querySelector('dialog[open]')) return;
+  e.preventDefault(); stageDelete();
+});
+// Command or Control with Z steps the design back; with Shift, or with Y, forward again. Inside a box being typed
+// in, the keys keep their usual meaning there.
+document.addEventListener('keydown',e=>{
+  const k=(e.key||'').toLowerCase(); if(!stageUndo||!(e.metaKey||e.ctrlKey)||e.altKey||(k!=='z'&&k!=='y')) return;
+  if((e.target&&e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))||document.querySelector('dialog[open]')) return;
+  e.preventDefault(); stageUndo(k==='y'||e.shiftKey?1:-1);
+});
+function viewDesigns(kind){
+  const slip=kind==='slip', mine=state.designs.filter(x=>isSlip(x)===slip), starter=slip?starterSlip:starterDesign;   // box labels are worked on in the Labels tab
+  if(!mine.length) return [h('div',{class:'panel'},h('h1',{},slip?'No packing slips yet':'No designs yet'),
+    h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{addDesign(starter());route();}},slip?'Create a starter packing slip':'New item label'),
+      slip&&h('button',{id:'new-roast',onclick:()=>{addDesign(starterRoast());route();}},'Create a starter roast sheet')))];
+  let d=mine.find(x=>x.id===state.editing)||mine[0]; state.editing=d.id; histOpen(d);
+  const roast=isRoast(d), box=isBox(d);
+  const sample=()=>sampleFor(d);
+  const changed=()=>{ saveDesign(d); stageRedraw&&stageRedraw(); };
+  const item=id=>d.fields.find(x=>x.id===id)||(d.images||[]).find(x=>x.id===id)||(d.shapes||[]).find(x=>x.id===id)||(d.codes||[]).find(x=>x.id===id);
+  // Undo and redo: the design steps back or forward and the whole editor is drawn again from it.
+  const step=dir=>{ if(!histStep(d,dir)) return; if(state.fieldSel&&state.fieldSel!=='bg'&&!item(state.fieldSel)) state.fieldSel=null; route(); };
+  const undoBtn=iconBtn('undo','Undo',()=>step(-1)), redoBtn=iconBtn('redo','Redo',()=>step(1)); undoBtn.id='undo'; redoBtn.id='redo';
+  undoSync=()=>{ undoBtn.disabled=hist.idx<=0; redoBtn.disabled=hist.idx>=hist.stack.length-1; }; undoSync(); stageUndo=step;
+  const picker=h('div',{class:'panel'},h('div',{class:'row'},
+    h('div',{class:'dpick'},sel(mine.map(x=>[x.id,slip?x.name:x.name+' ('+trimNum(x.w)+' × '+trimNum(x.h)+' in)'+(isBox(x)?' · Box label':'')]),d.id,v=>{state.editing=v;state.fieldSel=null;route();},{id:'design-pick','aria-label':slip?'Packing slip to work on':'Design to work on'})),
+    h('button',{onclick:()=>{addDesign(starter());route();}},slip?'New packing slip':'New item label'),
+    slip&&h('button',{id:'new-roast',onclick:()=>{addDesign(starterRoast());route();}},'New roast sheet'),
+    !slip&&h('button',{id:'new-box',onclick:()=>{addDesign(starterBox());route();}},'New box label'),
+    h('button',{onclick:()=>{ const c=clone(d); c.id=uid(); c.created=Date.now(); c.name=d.name+' copy'; const ids={}; for(const x of [...c.fields,...(c.images||[]),...(c.shapes||[]),...(c.codes||[])]){ const n=uid(); ids[x.id]=n; x.id=n; } if(c.order) c.order=c.order.map(x=>ids[x]||x); addDesign(c); route(); }},'Duplicate'),
+    undoBtn,redoBtn));
+
+  // stage
+  const canvas=h('canvas',{class:'label'}), stage=h('div',{class:'stage'},canvas), wrap=h('div',{class:'stagewrap'},stage), boxEls=new Map(); let cssPpi=80;
+  // The label fills the width of its panel, unless that would make it taller than most of the window.
+  const fit=()=>{ const room=wrap.clientWidth-8, maxW=room>0?room:420, maxH=Math.max(320,window.innerHeight*0.7);
+    cssPpi=slip?Math.max(30,Math.min(maxW/d.w,130)):Math.max(30,Math.min(maxW/d.w,maxH/d.h)); // a slip is shown near its real size; its length follows what is on it
+    canvas.style.width=Math.floor(d.w*cssPpi)+'px'; if(!slip) canvas.style.height=Math.floor(d.h*cssPpi)+'px'; };
+  const draw=()=>{
+    const dpr=Math.min(window.devicePixelRatio||1,2), boxes=drawLabel(d,sample(),canvas,cssPpi*dpr);
+    if(slip) canvas.style.height=Math.round(canvas.height/dpr)+'px';
+    const shown=new Set(boxes.map(b=>b.id)); for(const [id,el] of boxEls) if(!shown.has(id)){ el.remove(); boxEls.delete(id); }
+    for(const b of boxes){
+      let el=boxEls.get(b.id);
+      if(!el){
+        el=h('div',{class:'box'+(b.image?' img':''),tabindex:'0',role:'button','aria-label':b.image?'Image':b.shape?'Shape':b.code?'QR code':'Text'}); boxEls.set(b.id,el); stage.append(el); attachDrag(el,b.id);
+      }
+      // Handles: an image or a QR code scales by its corner and a shape stretches by its corner. Wrapping text has a side
+      // handle for its width and, on a label, a corner handle for its width and height together.
+      const want=b.image||b.shape||b.code?['se']:b.wrap?(slip?['e']:['e','se']):[];
+      for(const hd of [...el.querySelectorAll('.handle')]) if(!want.includes(hd.dataset.k)) hd.remove();
+      for(const k of want) if(!el.querySelector('.handle.'+k)){ const hd=h('div',{class:'handle '+k,'data-k':k,'aria-hidden':'true'}); el.append(hd); b.image||b.code?attachResize(hd,b.id):b.shape?attachStretch(hd,b.id,el):attachWrap(hd,b.id,k==='se'); }
+      el.classList.toggle('wrap',!!b.wrap); el.classList.toggle('hl',!!b.handleLeft);
+      el.classList.toggle('sel',b.id===state.fieldSel);
+      // Something very thin, like a line, still gets a box big enough to grab.
+      const bw=b.w/dpr, bh=b.h/dpr, px=Math.max(3,(14-bw)/2), py=Math.max(2,(14-bh)/2);
+      // A shape's handle sits on its own bottom-right corner, wherever turning the shape has put that.
+      if(b.shape){ const hd=el.querySelector('.handle'), a=b.rot*Math.PI/180, w=b.sw/dpr, ht=b.sht/dpr; el._size={w,h:ht,a};
+        if(hd) Object.assign(hd.style,{right:'auto',bottom:'auto',left:(px+bw/2+w/2*Math.cos(a)-ht/2*Math.sin(a)-8)+'px',top:(py+bh/2+w/2*Math.sin(a)+ht/2*Math.cos(a)-8)+'px'}); }
+      Object.assign(el.style,{zIndex:b.id===state.fieldSel?999:boxes.indexOf(b)+1,left:(b.x/dpr-px)+'px',top:(b.y/dpr-py)+'px',width:(bw+px*2)+'px',height:(bh+py*2)+'px'});
+    }
+  };
+  function attachDrag(el,id){
+    let start=null;
+    // Clicking something on the label also moves the keyboard to it, away from any box being typed in, so the arrow keys and Delete act on it.
+    el.addEventListener('pointerdown',e=>{ const f=item(id); if(!f) return; el.setPointerCapture(e.pointerId); el.focus({preventScroll:true}); start={x:e.clientX,y:e.clientY,fx:f.x,fy:f.y}; if(state.fieldSel!==id){ state.fieldSel=id; renderProps(); draw(); } e.preventDefault(); });
+    el.addEventListener('pointermove',e=>{ if(!start) return; const f=item(id); f.x=Math.max(0,Math.min(1,start.fx+(e.clientX-start.x)/(d.w*cssPpi))); f.y=Math.max(0,Math.min(1,start.fy+(e.clientY-start.y)/(d.h*cssPpi))); draw(); });
+    const end=()=>{ if(start){ start=null; saveDesign(d); } }; el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
+    el.addEventListener('keydown',e=>{ const f=item(id), step=e.shiftKey?.02:.004; const mv={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key]; if(!mv||!f) return; f.x=Math.max(0,Math.min(1,f.x+mv[0])); f.y=Math.max(0,Math.min(1,f.y+mv[1])); e.preventDefault(); changed(); });
+    el.addEventListener('focus',()=>{ if(state.fieldSel!==id){ state.fieldSel=id; renderProps(); draw(); } });
+  }
+  // Dragging the corner of an image or a QR code scales it around its middle.
+  function attachResize(hd,id){
+    let start=null;
+    hd.addEventListener('pointerdown',e=>{ const im=item(id); if(!im) return; const r=canvas.getBoundingClientRect(), cx=r.left+im.x*r.width, cy=r.top+im.y*r.height;
+      hd.setPointerCapture(e.pointerId); start={cx,cy,dist:Math.hypot(e.clientX-cx,e.clientY-cy)||1,w:im.w}; e.preventDefault(); e.stopPropagation(); });
+    hd.addEventListener('pointermove',e=>{ if(!start) return; const im=item(id); im.w=Math.max(.03,Math.min(3,start.w*Math.hypot(e.clientX-start.cx,e.clientY-start.cy)/start.dist)); draw(); e.stopPropagation(); });
+    const end=()=>{ if(start){ start=null; saveDesign(d); renderProps(); } }; hd.addEventListener('pointerup',end); hd.addEventListener('pointercancel',end);
+  }
+  // Dragging a shape's corner stretches it freely while its opposite corner stays put. Holding Shift keeps its proportions.
+  // A turned shape stretches along its own sides, so the drag is read in the shape's direction (c, sn).
+  function attachStretch(hd,id,el){
+    let start=null;
+    hd.addEventListener('pointerdown',e=>{ const sh=item(id); if(!sh||!el._size) return; hd.setPointerCapture(e.pointerId); start={x:e.clientX,y:e.clientY,w:Math.max(.5,el._size.w),h:Math.max(.5,el._size.h),sx:sh.x,sy:sh.y,c:Math.cos(el._size.a),sn:Math.sin(el._size.a)}; e.preventDefault(); e.stopPropagation(); });
+    hd.addEventListener('pointermove',e=>{ if(!start) return; const sh=item(id), uw=d.w*cssPpi, uh=d.h*cssPpi, dx=e.clientX-start.x, dy=e.clientY-start.y, {c,sn}=start;
+      let w=Math.max(2,start.w+dx*c+dy*sn), ht=Math.max(2,start.h-dx*sn+dy*c);
+      if(e.shiftKey){ const k=Math.max(.02,(w*start.w+ht*start.h)/(start.w*start.w+start.h*start.h)); w=start.w*k; ht=start.h*k; }
+      const ex=(w-start.w)/2, ey=(ht-start.h)/2;
+      sh.w=w/uw; sh.h=ht/uh; sh.x=start.sx+(ex*c-ey*sn)/uw; sh.y=start.sy+(ex*sn+ey*c)/uh; draw(); e.stopPropagation(); });
+    const end=()=>{ if(start){ start=null; saveDesign(d); renderProps(); } }; hd.addEventListener('pointerup',end); hd.addEventListener('pointercancel',end);
+  }
+  // Dragging the side of a wrapping text changes how wide it runs before it wraps; dragging its corner
+  // (both) changes that and how tall its box is.
+  function attachWrap(hd,id,both){
+    let on=false;
+    hd.addEventListener('pointerdown',e=>{ if(!item(id)) return; hd.setPointerCapture(e.pointerId); on=true; e.preventDefault(); e.stopPropagation(); });
+    hd.addEventListener('pointermove',e=>{ if(!on) return; const f=item(id), r=canvas.getBoundingClientRect(), a=((f.rot||0)%360)*Math.PI/180, side=f.rot===90||f.rot===270;
+      const dx=e.clientX-(r.left+f.x*r.width), dy=e.clientY-(r.top+f.y*r.height), t=dx*Math.cos(a)+dy*Math.sin(a), span=side?r.height:r.width;
+      f.wrapW=Math.round(Math.max(10,Math.min(100,(f.align==='center'?2*Math.abs(t):f.align==='right'?-t:t)/span*100)));
+      if(both) f.boxH=Math.round(Math.max(3,Math.min(100,(dy*Math.cos(a)-dx*Math.sin(a))/(side?r.width:r.height)*100)));
+      draw(); e.stopPropagation(); });
+    const end=()=>{ if(on){ on=false; saveDesign(d); renderProps(); } }; hd.addEventListener('pointerup',end); hd.addEventListener('pointercancel',end);
+  }
+  // Clicking a blank part of the label, or the space around it, selects nothing.
+  wrap.addEventListener('pointerdown',e=>{ if(e.target.closest('.box')||state.fieldSel==null) return; state.fieldSel=null; const on=document.activeElement; if(on&&on.classList.contains('box')) on.blur(); renderProps(); draw(); });
+  const redraw=()=>{ fit(); prepare(d).then(draw); }; stageRedraw=redraw; redraw();
+  let lastW=0; new ResizeObserver(()=>{ const w=wrap.clientWidth; if(w&&w!==lastW){ lastW=w; redraw(); } }).observe(wrap);
+
+  let delArmed=false;
+  const delBtn=h('button',{class:'danger',onclick:()=>{ if(!delArmed){ delArmed=true; delBtn.textContent='Delete "'+d.name+'" for good?'; setTimeout(()=>{delArmed=false;delBtn.textContent='Delete design';},4000); return; } removeDesign(d); const rest=(first,more)=>designList(first,more).filter(id=>id!==d.id); state.cfg.rules.forEach(r=>setRuleDesigns(r,rest(r.designId,r.more))); setFallbackDesigns(rest(state.cfg.fallback,state.cfg.fallbackMore)); saveCfg(); state.editing=null; route(); }},'Delete design');
+  const left=h('div',{class:'panel'},
+    h('div',{class:'row'},
+      field('Design name',h('input',{type:'text',id:'d-name',value:d.name,oninput:e=>{d.name=e.target.value;saveDesign(d);},onchange:()=>route()})),
+      field(slip?'Paper width (in)':'Width (in)',h('input',{type:'number',id:'d-w',min:'0.5',max:'12',step:slip?'0.01':'0.125',value:d.w,onchange:e=>{d.w=Math.max(.5,Math.min(12,+e.target.value||4));changed();renderProps();}})),
+      !slip&&field('Height (in)',h('input',{type:'number',id:'d-h',min:'0.5',max:'24',step:'0.125',value:d.h,onchange:e=>{d.h=Math.max(.5,Math.min(24,+e.target.value||6));changed();renderProps();}})),
+      !slip&&field('Turn for printing',sel([['0','No turn'],['90','Quarter turn right'],['270','Quarter turn left']],String(d.turn||0),v=>{d.turn=+v;saveDesign(d);},{id:'d-turn'})),
+      field('Printer',sel(printerOptions(),d.printerId||'',v=>{d.printerId=v;saveDesign(d);},{id:'d-printer'}))),
+    wrap,
+    h('div',{class:'row'},
+      h('button',{disabled:state.busy,onclick:async()=>{ await sendLabels([{design:d,data:sample(),order:SAMPLE_ORDER}],'print',null,kindWord(d)); }},'Test print'),
+      h('span',{class:'grow'}),delBtn),
+    h('div',{id:'log',class:'note '+((state.log&&state.log.kind)||''),hidden:!state.log,role:'status'},state.log?state.log.text:''));
+
+  // what is on the label: text, images, background
+  const propsHost=h('div',{class:'col'}), listHost=h('div',{class:'col'}), upNote=h('p',{class:'small muted',hidden:true});
+  const say=t=>{ upNote.textContent=t; upNote.hidden=!t; };
+  let uploadFor='image';
+  const file=h('input',{type:'file',id:'art-file',accept:'image/png,image/jpeg,image/webp,image/svg+xml',hidden:true,onchange:async e=>{
+    const f=e.target.files[0], target=uploadFor; e.target.value=''; if(!f) return; say('Uploading…');
+    try{
+      const r=await assets.upload(f);
+      if(target==='bg'){ const old=d.artId; d.artId=r.id; delete d.artData; state.fieldSel='bg'; dropArt(old); }
+      else{ const im={id:uid(),artId:r.id,x:.5,y:.5,w:.4,rot:0}; (d.images=d.images||[]).push(im); place(im.id,0); state.fieldSel=im.id; }
+      saveDesign(d); await prepare(d); draw(); renderProps(); say('');
+    }catch(err){ say('Upload failed: '+((err&&err.message)||'unknown error')); }
+  }});
+  const pick=t=>{ uploadFor=t; file.click(); };
+  const select=id=>{ state.fieldSel=id; renderProps(); draw(); };
+  // Removing something from the label always asks first. The trash icons come here, and so does the Delete key (byKey).
+  function removeItem(id,byKey){
+    const f=d.fields.find(x=>x.id===id), im=(d.images||[]).find(x=>x.id===id), sh=(d.shapes||[]).find(x=>x.id===id), q=(d.codes||[]).find(x=>x.id===id), gone=()=>{ if(state.fieldSel===id) state.fieldSel=null; changed(); renderProps(); };
+    if(q) confirmRemove('Remove this QR code from the label?',()=>{ d.codes=d.codes.filter(x=>x!==q); gone(); },byKey);
+    else if(f) confirmRemove('Remove the text "'+(f.text||'(empty)')+'" from this label?',()=>{ d.fields=d.fields.filter(x=>x!==f); gone(); },byKey);
+    else if(sh) confirmRemove('Remove this '+(SHAPES[sh.kind]||'shape').toLowerCase()+' from the label?',()=>{ d.shapes=d.shapes.filter(x=>x!==sh); gone(); },byKey);
+    else if(im) confirmRemove('Remove this image from the label?',()=>{ d.images=d.images.filter(x=>x!==im); dropArt(im.artId); gone(); },byKey);
+    else if(id==='bg'&&artUrl(d)) confirmRemove('Remove the background from this label?',()=>{ const old=d.artId; d.artId=''; delete d.artData; dropArt(old); gone(); },byKey);
+  }
+  stageDelete=()=>{ if(state.fieldSel) removeItem(state.fieldSel,true); };
+  // The list is the stacking order: the top row is in front. Rows drag to reorder; the background always stays behind.
+  const order=()=>layers(d).map(l=>l.id);
+  const place=(id,at)=>{ const ids=order().filter(x=>x!==id); ids.splice(Math.max(0,Math.min(ids.length,at)),0,id); d.order=ids; };
+  let dragId=null;
+  function renderList(){
+    const row=(id,label,thumb,actions,movable)=>{
+      const pickBtn=h('button',{class:'pick',onclick:()=>select(id)},thumb,h('span',{text:label}));
+      const grip=movable&&h('span',{class:'grip',title:'Drag to change what sits in front'}); if(grip) grip.innerHTML=iconSvg('grip');
+      const el=h('div',{class:'itemrow'+((id==='bg'?d.bgHidden:(item(id)||{}).hidden)?' hid':''),'data-on':String(id===state.fieldSel),draggable:movable?'true':null},grip,pickBtn,actions);
+      if(!movable) return el;
+      const below=e=>{ const r=el.getBoundingClientRect(); return e.clientY>r.top+r.height/2; };
+      el.addEventListener('dragstart',e=>{ dragId=id; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',id); el.classList.add('dragging'); });
+      el.addEventListener('dragend',()=>{ dragId=null; renderList(); });
+      el.addEventListener('dragover',e=>{ if(!dragId||dragId===id) return; e.preventDefault(); const b=below(e); el.classList.toggle('drop-before',!b); el.classList.toggle('drop-after',b); });
+      el.addEventListener('dragleave',()=>el.classList.remove('drop-before','drop-after'));
+      el.addEventListener('drop',e=>{ e.preventDefault(); if(!dragId||dragId===id) return; const moved=dragId; dragId=null; place(moved,order().filter(x=>x!==moved).indexOf(id)+(below(e)?1:0)); changed(); renderProps(); });
+      pickBtn.addEventListener('keydown',e=>{ if(!e.altKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown')) return; e.preventDefault(); place(id,order().indexOf(id)+(e.key==='ArrowUp'?-1:1)); changed(); renderProps(); });
+      return el;
+    };
+    const imgs=d.images||[];
+    // The eye hides something without removing it. key is where the flag is kept: on the thing itself, or bgHidden on the design.
+    const eye=(o,what,key='hidden')=>iconBtn(o[key]?'eyeoff':'eye',(o[key]?'Show ':'Hide ')+what,()=>{ if(o[key]) delete o[key]; else o[key]=true; changed(); renderProps(); });
+    const rows=[
+      ...layers(d).map(l=>l.text?(f=>row(f.id,(f.text||'(empty)')+whenTag(f),null,[
+        eye(f,'this text'),
+        iconBtn('copy','Duplicate this text',()=>{ const c={...clone(f),id:uid(),y:Math.min(1,f.y+.07)}; d.fields.push(c); place(c.id,order().indexOf(f.id)); state.fieldSel=c.id; changed(); renderProps(); }),
+        iconBtn('trash','Remove this text',()=>removeItem(f.id),'danger')],true))(l.text)
+      :l.code?(q=>row(q.id,'QR code · '+(q.text||'(empty)')+whenTag(q),null,[
+        eye(q,'this QR code'),
+        iconBtn('copy','Duplicate this QR code',()=>{ const c={...clone(q),id:uid(),y:Math.min(1,q.y+.07)}; d.codes.push(c); place(c.id,order().indexOf(q.id)); state.fieldSel=c.id; changed(); renderProps(); }),
+        iconBtn('trash','Remove this QR code',()=>removeItem(q.id),'danger')],true))(l.code)
+      :l.shape?(sh=>row(sh.id,(SHAPES[sh.kind]||'Shape')+whenTag(sh),null,[
+        eye(sh,'this shape'),
+        iconBtn('copy','Duplicate this shape',()=>{ const c={...clone(sh),id:uid(),y:Math.min(1,sh.y+.07)}; d.shapes.push(c); place(c.id,order().indexOf(sh.id)); state.fieldSel=c.id; changed(); renderProps(); }),
+        iconBtn('trash','Remove this shape',()=>removeItem(sh.id),'danger')],true))(l.shape)
+      :(im=>row(im.id,'Image'+(imgs.length>1?' '+(imgs.indexOf(im)+1):'')+whenTag(im),h('img',{src:blobUrl(im.artId),alt:'',draggable:'false'}),[
+        eye(im,'this image'),
+        iconBtn('copy','Duplicate this image',()=>{ const c={...clone(im),id:uid(),y:Math.min(1,im.y+.07)}; d.images.push(c); place(c.id,order().indexOf(im.id)); state.fieldSel=c.id; changed(); renderProps(); }),
+        iconBtn('trash','Remove this image',()=>removeItem(im.id),'danger')],true))(l.image)),
+      artUrl(d)&&row('bg','Background',h('img',{src:artUrl(d),alt:''}),[
+        eye(d,'the background','bgHidden'),
+        iconBtn('trash','Remove the background',()=>removeItem('bg'),'danger')]),
+    ].filter(Boolean);
+    listHost.replaceChildren(...(rows.length?rows:[h('p',{class:'muted small'},'Nothing on this label yet.')]));
+    addBg.hidden=slip||!!artUrl(d);
+  }
+  // Which orders this prints on. Not on a roast sheet, which is not about one order.
+  const printOn=(o,id)=>!roast&&field('Print on',sel(WHENS,o.when||'',v=>{ if(v) o.when=v; else delete o.when; changed(); renderList(); },{id}));
+  const rotate=(o,id)=>field('Rotate',sel([['0','None'],['90','90°'],['180','180°'],['270','270°']],String(o.rot||0),v=>{o.rot=+v;changed();},{id}));
+  // The fill-in words as buttons under a box of text. They are added with a space before them, except inside a link.
+  const wordChips=(o,input,spaced,...more)=>h('div',{class:'chips'},[...(roast?[...ROAST_TOKENS,...ROAST_ROW_TOKENS]:slip||box?SLIP_TOKENS:TOKENS),...usableGroups().map(groupName),...(slip||box?[]:storeOptions().map(x=>x.name))].map(t=>h('button',{title:'Add {'+t+'} to the text',onclick:()=>{ o.text=(spaced&&o.text&&!/\s$/.test(o.text)?o.text+' ':o.text||'')+'{'+t+'}'; input.value=o.text; input.dispatchEvent(new Event('input')); }},'{'+t+'}')),more);
+  function renderProps(){
+    renderList(); const f=d.fields.find(x=>x.id===state.fieldSel), im=(d.images||[]).find(x=>x.id===state.fieldSel), sh=(d.shapes||[]).find(x=>x.id===state.fieldSel), q=(d.codes||[]).find(x=>x.id===state.fieldSel);
+    if(q){
+      // A code that holds more needs more squares, and squares too small do not scan: under about three of a label printer's dots each.
+      const note=h('p',{class:'wide small bad-text',id:'q-note',hidden:true});
+      const check=()=>{ const text=qrText(q.text,sample()), grid=qrFor(text), each=grid?q.w*d.w/grid.length:0, bad=!!text&&(!grid||each<0.0147);
+        note.textContent=!text?'':!grid?'That is too much for one QR code. Use a shorter link.':bad?'This code is small for how much it holds and may not scan once printed. Make it bigger, or use a shorter link.':'';
+        note.hidden=!note.textContent; };
+      const textIn=h('textarea',{id:'q-text',rows:'2',spellcheck:'false',value:q.text,oninput:e=>{ q.text=e.target.value; changed(); renderList(); check(); }});
+      propsHost.replaceChildren(h('div',{class:'props'},
+        h('div',{class:'wide col'},field('Link or text',textIn),wordChips(q,textIn,false)),
+        field('Width (% of '+(slip?'paper':'label')+')',h('input',{type:'number',id:'q-w',min:'5',max:'100',step:'1',value:Math.round(q.w*100),oninput:e=>{ q.w=Math.max(.05,Math.min(1,(+e.target.value||25)/100)); changed(); check(); }})),
+        printOn(q,'q-when'),
+        note));
+      check(); return;
+    }
+    if(state.fieldSel==='bg'&&artUrl(d)){
+      const pic=artCache.get(artUrl(d)), off=pic&&pic.naturalWidth&&Math.abs(pic.naturalWidth/pic.naturalHeight-d.w/d.h)/(d.w/d.h)>0.03;
+      propsHost.replaceChildren(...(off?[h('p',{class:'small bad-text'},'This background is a different shape from the label and is stretched to fit. Export it at '+trimNum(d.w)+' × '+trimNum(d.h)+' in.')]:[]));
+      return;
+    }
+    if(im){
+      propsHost.replaceChildren(h('div',{class:'props'},
+        field('Width (% of label)',h('input',{type:'number',id:'i-w',min:'3',max:'300',step:'1',value:Math.round(im.w*100),oninput:e=>{ im.w=Math.max(.03,Math.min(3,(+e.target.value||40)/100)); changed(); }})),
+        rotate(im,'i-rot'),
+        printOn(im,'i-when')));
+      return;
+    }
+    if(sh){
+      const put=(k,v)=>{ sh[k]=v; changed(); }, line=sh.kind==='line', outline=sh.fill==='none';
+      const pct=k=>h('input',{type:'number',id:'s-'+k,min:'0.5',max:'300',step:'0.5',value:+(sh[k]*100).toFixed(1),oninput:e=>put(k,Math.max(.005,Math.min(3,(+e.target.value||1)/100)))});
+      propsHost.replaceChildren(h('div',{class:'props'},
+        field('Shape',sel(Object.entries(SHAPES),sh.kind,v=>{ sh.kind=v; changed(); renderProps(); },{id:'s-kind'})),
+        field('Width (% of label)',pct('w')),
+        field('Height (% of label)',pct('h')),
+        field('Rotate (degrees)',h('input',{type:'number',id:'s-rot',min:'-360',max:'360',step:'1',value:sh.rot||0,oninput:e=>put('rot',Math.max(-360,Math.min(360,+e.target.value||0)))})),
+        !line&&field('Look',sel([['solid','Filled in'],['none','Outline only']],outline?'none':'solid',v=>{ sh.fill=v; changed(); renderProps(); },{id:'s-fill'})),
+        field('Color',sel([['#000000','Black'],['#ffffff','White (on dark art)']],sh.color==='#ffffff'?'#ffffff':'#000000',v=>put('color',v),{id:'s-color'})),
+        (line||outline)&&field('Thickness (pt)',h('input',{type:'number',id:'s-line',min:'0.25',max:'40',step:'0.25',value:sh.line||1,oninput:e=>put('line',Math.max(.25,Math.min(40,+e.target.value||1)))})),
+        sh.kind==='rect'&&field('Round corners (pt)',h('input',{type:'number',id:'s-round',min:'0',max:'200',step:'1',value:sh.round||0,oninput:e=>put('round',Math.max(0,Math.min(200,+e.target.value||0)))})),
+        printOn(sh,'s-when')));
+      return;
+    }
+    if(!f){ propsHost.replaceChildren(); return; }
+    const set=(k,v)=>{ f[k]=v; changed(); };
+    const rows=()=>Math.min(10,Math.max(f.wrap?3:1,String(f.text||'').split('\n').length));
+    const textIn=h('textarea',{id:'f-text',rows:rows(),value:f.text,oninput:e=>{f.text=e.target.value;e.target.rows=rows();changed();renderList();}});
+    propsHost.replaceChildren(
+      h('div',{class:'props'},
+        h('div',{class:'wide col'},field('Text',textIn),
+          wordChips(f,textIn,true,h('button',{id:'groups-open',style:'font-family:var(--ui)',onclick:openGroups},'Text groups…'))),
+        h('div',{class:'w4'},field('Font',h('select',{id:'f-font',onchange:e=>{f.font=e.target.value;saveDesign(d);prepare(d).then(draw);}},FONT_GROUPS.map(g=>h('optgroup',{label:g.name},g.fonts.map(n=>h('option',{value:n,text:n,selected:n===f.font}))))))),
+        field('Size (pt)',h('input',{type:'number',id:'f-size',min:'4',max:'200',step:'1',value:f.size,oninput:e=>set('size',Math.max(4,+e.target.value||12))})),
+        field('Align',sel([['left','Left'],['center','Center'],['right','Right']],f.align,v=>set('align',v),{id:'f-align'})),
+        rotate(f,'f-rot'),
+        SPACING&&field('Letter spacing (%)',h('input',{type:'number',id:'f-space',min:'-20',max:'200',step:'1',value:f.spacing||0,oninput:e=>set('spacing',Math.max(-20,Math.min(200,+e.target.value||0)))})),
+        field('Color',sel([['#000000','Black'],['#ffffff','White (on dark art)']],f.color==='#ffffff'?'#ffffff':'#000000',v=>set('color',v),{id:'f-color'})),
+        printOn(f,'f-when'),
+        h('div',{class:'wide checks'},
+          h('label',{class:'row small'},h('input',{type:'checkbox',id:'f-bold',checked:!!f.bold,onchange:e=>{f.bold=e.target.checked;saveDesign(d);prepare(d).then(draw);}}),'Bold'),
+          h('label',{class:'row small'},h('input',{type:'checkbox',id:'f-italic',checked:!!f.italic,onchange:e=>{f.italic=e.target.checked;saveDesign(d);prepare(d).then(draw);}}),'Italic'),
+          h('label',{class:'row small'},h('input',{type:'checkbox',id:'f-under',checked:!!f.underline,onchange:e=>set('underline',e.target.checked)}),'Underline'),
+          h('label',{class:'row small'},h('input',{type:'checkbox',id:'f-upper',checked:!!f.upper,onchange:e=>set('upper',e.target.checked)}),'ALL CAPS'),
+          roast&&h('label',{class:'row small'},h('input',{type:'checkbox',id:'f-each',checked:!!f.each,onchange:e=>{ if(e.target.checked) f.each=true; else delete f.each; changed(); }}),'Repeat for each coffee'),
+          h('label',{class:'row small'},h('input',{type:'checkbox',id:'f-wrap',checked:!!f.wrap,onchange:e=>{ f.wrap=e.target.checked; if(f.wrap&&!f.wrapW) f.wrapW=80; changed(); renderProps(); }}),'Wrap onto more lines'),
+          f.wrap&&h('label',{class:'row small'},'at',h('input',{type:'number',id:'f-wrapw',min:'10',max:'100',step:'5',value:f.wrapW||80,style:'width:70px',oninput:e=>set('wrapW',Math.max(10,Math.min(100,+e.target.value||80)))}),'% of the label'),
+          f.wrap&&!slip&&h('label',{class:'row small'},h('input',{type:'checkbox',id:'f-box',checked:f.boxH>0,onchange:e=>{ f.boxH=e.target.checked?30:0; changed(); renderProps(); }}),'Keep it inside a set height'),
+          f.wrap&&!slip&&f.boxH>0&&h('label',{class:'row small'},'of',h('input',{type:'number',id:'f-boxh',min:'3',max:'100',step:'1',value:f.boxH,style:'width:70px',oninput:e=>set('boxH',Math.max(3,Math.min(100,+e.target.value||30)))}),'% of the label. Long text gets smaller to fit.'),
+          f.wrap&&!slip&&f.boxH>0&&h('label',{class:'row small'},'Text sits at the',sel([['top','top'],['middle','middle'],['bottom','bottom']],f.vAlign||'top',v=>set('vAlign',v),{id:'f-valign',style:'width:auto'}),'of that space'),
+          !f.wrap&&h('label',{class:'row small'},h('input',{type:'checkbox',id:'f-shrink',checked:f.maxW>0,onchange:e=>{ f.maxW=e.target.checked?90:0; changed(); renderProps(); }}),'Make long text smaller so it fits'),
+          !f.wrap&&f.maxW>0&&h('label',{class:'row small'},'within',h('input',{type:'number',id:'f-maxw',min:'10',max:'100',step:'5',value:f.maxW,style:'width:70px',onchange:e=>set('maxW',Math.max(10,Math.min(100,+e.target.value||90)))}),'% of the label'))));
+  }
+  const addBg=h('button',{onclick:()=>pick('bg')},'Add background');
+  renderProps(); prepare(d).then(()=>{ if(state.fieldSel==='bg') renderProps(); });
+  const right=h('div',{class:'panel'},h('div',{class:'row'},h('h2',{class:'grow'},roast?'On this sheet':slip?'On this slip':'On this label'),
+    h('button',{onclick:()=>{ const f={id:uid(),text:'{customer}',x:.5,y:.5,size:14,font:'Helvetica',bold:false,align:'center',color:'#000000',rot:0,maxW:0,upper:false}; d.fields.push(f); place(f.id,0); state.fieldSel=f.id; changed(); renderProps(); }},'Add text'),
+    h('button',{onclick:()=>pick('image')},'Add image'),
+    h('button',{onclick:()=>{ const sh={id:uid(),kind:'rect',x:.5,y:slip?.05:.5,w:.4,h:slip?.03:.2,fill:'none',color:'#000000',line:1.5,round:0}; (d.shapes=d.shapes||[]).push(sh); place(sh.id,0); state.fieldSel=sh.id; changed(); renderProps(); }},'Add shape'),
+    h('button',{id:'add-qr',onclick:()=>{ const q={id:uid(),text:'https://',x:.5,y:slip?.06:.5,w:slip?.4:.25}; (d.codes=d.codes||[]).push(q); place(q.id,0); state.fieldSel=q.id; changed(); renderProps(); }},'Add QR code'),addBg),
+    file,upNote,listHost,propsHost);
+  return [picker,h('div',{class:'bench'},left,right)];
+}
+
+// The Label column of a rule: one dropdown per label a bag gets. The plus adds another label for
+// the same bag; once there are several, each has a trash icon.
+function labelPicker(idBase,ids,set){
+  const all=labelDesigns(), slots=ids.length?ids:['none'], many=slots.length>1, opts=designOptions();
+  return h('div',{class:'f'},many?'Labels per bag':'Label',
+    slots.map((id,i)=>h('div',{class:'slot'},
+      sel(many?opts.slice(1):opts,id,v=>{ const next=[...slots]; next[i]=v; set(next); },{id:idBase+(i?'-'+i:''),'aria-label':many?'Label '+(i+1)+' of '+slots.length:'Label'}),
+      many&&iconBtn('trash','Remove this label',()=>confirmRemove('Stop printing "'+((designById(id)||{}).name||'this label')+'" for these bags?',()=>set(slots.filter((_,j)=>j!==i))),'danger'),
+      i===slots.length-1?ids.length>0&&iconBtn('plus','Add another label for the same bag',()=>set([...slots,(all.find(d=>!slots.includes(d.id))||all[0]).id])):h('span',{class:'gap'}))));
+}
+function viewProducts(){
+  const prodOpts=[['','Any product'],...[...state.products].sort((a,b)=>(a.status==='ACTIVE'?0:1)-(b.status==='ACTIVE'?0:1)||a.title.localeCompare(b.title)).map(p=>[p.id,p.title+(p.status==='ACTIVE'?'':' (draft)')])];
+  const rules=state.cfg.rules, upd=()=>{ saveCfg(); route(); };
+  const recent=[]; for(const o of state.orders) for(const l of o.lines) if(!recent.some(r=>r.title===l.title&&r.variant===l.variant&&!r.plan===!l.plan)) recent.push(l);
+  return [h('div',{class:'panel'},
+    h('h1',{},'Which label each product gets'),
+    !labelDesigns().length&&h('div',{class:'note warn'},'Create a design first, then assign it here.'),
+    state.productsError&&h('div',{class:'note bad'},state.productsError),
+    rules.map((r,i)=>h('div',{class:'rule'+(r.more&&r.more.length?' tall':'')},
+      h('span',{class:'num',text:String(i+1)}),
+      field('Product',sel(prodOpts,r.productId||'',v=>{r.productId=v; if(r.optName&&!storeOptions(v).some(o=>o.name===r.optName&&o.values.includes(r.optValue))){ r.optName=''; r.optValue=''; } upd();},{id:'r-p-'+r.id})),
+      field('Variant',sel([['','Any variant'],...storeOptions(r.productId).flatMap(o=>o.values.map(v=>[o.name+'\u001f'+v,o.name+': '+v]))],r.optName?r.optName+'\u001f'+r.optValue:'',v=>{ const [a,b]=v.split('\u001f'); r.optName=v?a:''; r.optValue=v?b:''; upd(); },{id:'r-v-'+r.id})),
+      field('Name contains (optional)',h('input',{type:'text',id:'r-c-'+r.id,value:r.contains||'',placeholder:'e.g. 5 LB',onchange:e=>{r.contains=e.target.value.trim();upd();}})),
+      field('Purchase',sel([['','Any purchase'],['sub','Subscription'],['once','One-time']],r.buy||'',v=>{ if(v) r.buy=v; else delete r.buy; upd(); },{id:'r-b-'+r.id})),
+      labelPicker('r-d-'+r.id,designList(r.designId,r.more),ids=>{ setRuleDesigns(r,ids); upd(); }),
+      h('div',{class:'row'},
+        h('button',{class:'ghost',disabled:i===0,'aria-label':'Move rule up',onclick:()=>{ rules.splice(i-1,0,rules.splice(i,1)[0]); upd(); }},'↑'),
+        h('button',{class:'ghost',disabled:i===rules.length-1,'aria-label':'Move rule down',onclick:()=>{ rules.splice(i+1,0,rules.splice(i,1)[0]); upd(); }},'↓'),
+        h('button',{class:'ghost danger','aria-label':'Remove rule',onclick:()=>{ rules.splice(i,1); upd(); }},'Remove')))),
+    h('div',{class:'rule'+((state.cfg.fallbackMore||[]).length?' tall':'')},h('span',{class:'num'},'…'),h('div',{class:'muted',style:'align-self:center'},'Everything else'),h('span',{}),h('span',{}),h('span',{}),
+      labelPicker('r-fallback',designList(state.cfg.fallback,state.cfg.fallbackMore),ids=>{ setFallbackDesigns(ids); upd(); }),h('span',{})),
+    h('div',{class:'row'},
+      h('button',{class:'primary',onclick:()=>{ rules.push({id:uid(),productId:'',contains:'',designId:labelDesigns()[0]?labelDesigns()[0].id:'none'}); upd(); }},'Add rule'),
+      h('button',{disabled:!state.products.some(p=>p.status==='ACTIVE'),onclick:()=>{ for(const p of state.products) if(p.status==='ACTIVE'&&!rules.some(r=>r.productId===p.id)) rules.push({id:uid(),productId:p.id,contains:'',designId:labelDesigns()[0]?labelDesigns()[0].id:'none'}); upd(); }},'Add a rule for each active product'),
+      h('button',{onclick:async e=>{ e.target.textContent='Loading…'; await loadProducts(); route(); }},'Reload products from Shopify'))),
+   recent.length?h('div',{class:'panel'},h('h2',{},'How the loaded orders resolve'),
+    recent.slice(0,20).map(l=>{ const ds=ruleDesigns(l).map(designById).filter(Boolean); return h('div',{class:'row small'},h('span',{class:'grow',text:l.title+(l.variant?' · '+l.variant:'')+(l.plan?' · Subscription':'')}),ds.length?ds.map(dd=>h('span',{class:'pill',text:dd.name})):h('span',{class:'pill',text:'No label'})); })):null];
+}
+
+function viewSetup(){
+  const list=printers();
+  const addPrinter=async address=>{
+    if(!address||state.printerAdding) return;
+    state.printerAdding=true; state.printerError=null; state.printerNote=null; state.printerDraft=address; route();
+    try{ const r=await api('GET','/api/printer?address='+encodeURIComponent(address)); list.push({id:uid(),name:r.name,kind:r.kind,address,dpi:r.dpi||0,dots:512}); saveCfg(); defaultPrinters(); state.printerDraft='';
+      state.printerNote=r.kind==='receipt'&&!r.sure?'Added '+address+' as a receipt printer. It did not say what it is, so run a test print before relying on it.':'Added '+r.name+'.'; }
+    catch(e){ state.printerError=(e&&e.message)||'Could not reach the printer.'; }
+    state.printerAdding=false; route();
+  };
+  // Find printers: the ones that announce themselves on the network, each with a button to add it.
+  const findPrinters=async()=>{
+    if(state.printerFinding) return;
+    state.printerFinding=true; state.printerFound=null; state.printerError=null; state.printerNote=null; route();
+    try{ state.printerFound=(await api('GET','/api/printers')).printers||[]; }
+    catch(e){ if(e&&e.code==='locked') return; state.printerError=(e&&e.message)||'Could not look for printers.'; }
+    state.printerFinding=false; route();
+  };
+  const have=new Set(list.map(pr=>pr.address)), found=(state.printerFound||[]).filter(f=>!have.has(f.address));
+  const address=h('input',{type:'text',id:'printer-address',value:state.printerDraft||'',placeholder:'192.168.1.50',autocomplete:'off',spellcheck:'false',onkeydown:e=>{ if(e.key==='Enter') addPrinter(address.value.trim()); }});
+  const installHost=h('div',{class:'col'},
+      list.map(pr=>h('div',{class:'itemrow',style:'padding:6px 8px;gap:6px 8px;flex-wrap:wrap'},
+        h('input',{type:'text',value:pr.name,'aria-label':'Printer name',style:'flex:1 1 160px;border-color:transparent;background:none',onchange:e=>{ pr.name=e.target.value.trim()||pr.name; saveCfg(); route(); }}),
+        h('span',{class:'small muted',text:(pr.kind==='receipt'?'Receipt printer':'Label or page printer')+' · '+pr.address}),
+        pr.kind==='receipt'&&sel(RECEIPT_PAPER,String(pr.dots||512),v=>{ pr.dots=+v; saveCfg(); },{'aria-label':'Paper for '+pr.name}),
+        pr.kind!=='receipt'&&sel(HEADS,String(headOf(pr)),v=>{ pr.head=+v; saveCfg(); },{'aria-label':'How '+pr.name+' prints',id:'head-'+pr.id}),
+        iconBtn('trash','Remove this printer',()=>confirmRemove('Remove the printer "'+pr.name+'"? Designs that use it go back to this computer\'s print dialog.',()=>{
+          list.splice(list.indexOf(pr),1); for(const d of state.designs) if(d.printerId===pr.id){ d.printerId=''; saveDesign(d); } saveCfg(); route(); }),'danger'))),
+      h('div',{class:'row end'},
+        field('Printer address',address),
+        h('button',{id:'printer-add',disabled:state.printerAdding,onclick:()=>addPrinter(address.value.trim())},state.printerAdding?'Looking for it…':'Add printer'),
+        h('button',{id:'printer-find',disabled:state.printerFinding,onclick:findPrinters},state.printerFinding?'Looking…':'Find printers')),
+      found.map(f=>h('div',{class:'itemrow found',style:'padding:6px 8px;gap:6px 8px;flex-wrap:wrap'},
+        h('span',{style:'flex:1 1 160px',text:f.name}),
+        h('span',{class:'small muted',text:(f.kind==='receipt'?'Receipt printer':'Label or page printer')+' · '+f.address}),
+        h('button',{disabled:state.printerAdding,onclick:()=>addPrinter(f.address)},'Add'))),
+      state.printerFound&&!found.length&&h('div',{class:'note',id:'printer-none'},state.printerFound.length?'No other printers found.':'No printers found.'),
+      state.printerError&&h('div',{class:'note bad'},state.printerError),
+      state.printerNote&&h('div',{class:'note good'},state.printerNote));
+  const shopHost=shopPanel();
+  const code=k=>field(METHODS[k],h('input',{type:'text',id:'code-'+k,value:state.cfg.codes[k]||'',maxlength:'12',style:'width:110px;font-family:var(--mono)',onchange:e=>{state.cfg.codes[k]=e.target.value;saveCfg();}}));
+  return [h('div',{class:'bench'},
+    h('div',{class:'panel'},h('h1',{},'Shopify'),shopHost),
+    h('div',{class:'col'},
+      h('div',{class:'panel'},h('h2',{},'Printers'),installHost),
+      defaultsPanel(),
+      h('div',{class:'panel'},h('h2',{},'Pickup and delivery codes'),
+        h('div',{class:'row'},code('PICK_UP'),code('SHIPPING'),code('LOCAL'))),
+      h('div',{class:'panel'},h('h2',{},'Dates'),
+        h('div',{class:'row'},field('Printed as',sel(DATE_FORMATS,state.cfg.dateFormat,v=>{state.cfg.dateFormat=v;saveCfg();},{id:'date-format'})))),
+      shippingPanel(),
+      logoPanel(),
+      passwordPanel(),
+      backupPanel()))];
+}
+// The box label and the packing slip an order gets unless something else is chosen for it. Both are made in their own tabs.
+function defaultsPanel(){
+  const bx=boxDesign(), sl=slipDesign();
+  return h('div',{class:'panel'},h('h2',{},'Defaults'),
+    h('div',{class:'row'},
+      field('Default box label',sel([boxOptions()[0],...(boxDesigns().length?[['random','Random for each box']]:[]),...boxOptions().slice(1)],state.cfg.boxDesign==='random'&&boxDesigns().length?'random':bx?bx.id:'none',v=>{ state.cfg.boxDesign=v; saveCfg(); route(); },{id:'default-box'})),
+      field('Default packing slip',sel([['none','No packing slip'],...slipDesigns().map(x=>[x.id,x.name])],sl?sl.id:'none',v=>{ state.cfg.slipDesign=v; saveCfg(); route(); },{id:'default-slip'}))));
+}
+// Your own logo in the top bar. Choosing another replaces the one there; removing it asks first.
+function logoPanel(){
+  const id=state.cfg.logo, note=h('p',{class:'small bad-text',hidden:true});
+  const file=h('input',{type:'file',id:'logo-file',accept:'image/png,image/jpeg,image/webp,image/svg+xml',hidden:true,onchange:async e=>{
+    const f=e.target.files[0]; e.target.value=''; if(!f) return; note.hidden=true;
+    try{ const r=await assets.upload(f); state.cfg.logo=r.id; saveCfg(); if(id) assets.delete(id).catch(()=>{}); paintBrand(); route(); }
+    catch(err){ note.textContent='Upload failed: '+((err&&err.message)||'unknown error'); note.hidden=false; }
+  }});
+  return h('div',{class:'panel'},h('h2',{},'Your logo'),
+    h('div',{class:'row'},
+      h('button',{id:'logo-pick',onclick:()=>file.click()},id?'Change logo':'Choose a logo'),
+      id&&iconBtn('trash','Remove your logo',()=>confirmRemove('Remove your logo? The top of the page goes back to saying Label Press.',()=>{ delete state.cfg.logo; saveCfg(); assets.delete(id).catch(()=>{}); paintBrand(); route(); }),'danger')),
+    file,note);
+}
+function shippingPanel(){
+  const ship=state.cfg.ship||(state.cfg.ship={name:'',url:''}), note=h('p',{class:'small bad-text',hidden:true});
+  const sync=()=>{ note.hidden=!ship.url.trim()||!!shipLink(); note.textContent=note.hidden?'':'That does not look like a web address. It should look like ship.pirateship.com'; };
+  const panel=h('div',{class:'panel'},h('h2',{},'Shipping button'),
+    h('div',{class:'row end'},
+      field('Link',h('input',{type:'text',id:'ship-url',value:ship.url||'',placeholder:'ship.pirateship.com',autocomplete:'off',spellcheck:'false',style:'width:260px',oninput:e=>{ ship.url=e.target.value; saveCfg(); sync(); }})),
+      field('Button name',h('input',{type:'text',id:'ship-name',value:ship.name||'',placeholder:'Open shipping',maxlength:'30',style:'width:180px',oninput:e=>{ ship.name=e.target.value; saveCfg(); sync(); }}))),
+    note);
+  sync(); return panel;
+}
+// One password for the whole of Label Press. None until one is set here; changing or removing it needs the current one.
+function passwordPanel(){
+  const has=state.hasPassword, note=h('div',{class:'note bad',hidden:true,role:'alert'});
+  const say=e=>{ if(e&&e.code==='locked') return; note.textContent=(e&&e.message)||'That did not work.'; note.hidden=false; };
+  const cur=h('input',{type:'password',id:'pw-current',autocomplete:'current-password',style:'width:180px'});
+  const next=h('input',{type:'password',id:'pw-new',autocomplete:'new-password',style:'width:180px',onkeydown:e=>{ if(e.key==='Enter') save(); }});
+  const save=async()=>{ note.hidden=true; try{ await api('PUT','/api/password',{password:next.value,current:cur.value}); state.hasPassword=true; route(); }catch(e){ say(e); } };
+  const remove=()=>confirmRemove('Remove the password? Anyone who can reach Label Press will be able to open it.',async()=>{
+    note.hidden=true; try{ await api('DELETE','/api/password',{current:cur.value}); state.hasPassword=false; route(); }catch(e){ say(e); } });
+  const out=async()=>{ try{ await api('DELETE','/api/session'); }catch{} location.reload(); };
+  return h('div',{class:'panel'},h('h2',{},'Password'),
+    h('div',{class:'row end'},
+      has&&field('Current password',cur),
+      field(has?'New password':'Password',next),
+      h('button',{id:'pw-save',onclick:save},has?'Change password':'Set password'),
+      has&&iconBtn('trash','Remove the password',remove,'danger'),
+      has&&h('button',{id:'pw-out',onclick:out},'Sign out')),
+    note);
+}
+// Backup: one file to download and keep, and a way to put it back. Restoring replaces everything, so it asks first.
+function backupPanel(){
+  const now=new Date(), two=x=>String(x).padStart(2,'0'), note=h('div',{class:'note',hidden:true,role:'status'});
+  const say=(text,kind)=>{ note.className='note '+(kind||''); note.textContent=text; note.hidden=false; };
+  const file=h('input',{type:'file',id:'restore-file',accept:'.zip,application/zip',hidden:true,onchange:e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
+    confirmAsk('Replace everything in Label Press with the backup "'+f.name+'"? The designs, artwork, settings and records here now will be replaced by what is in the backup.','Restore','danger',async()=>{
+      say('Restoring…');
+      try{ const r=await api('POST','/api/restore',f,'application/zip'), c=r.restored||{}; say('Restored '+plural(c.designs||0,'design')+' and '+plural(c.art||0,'artwork file')+'. Reloading…','good'); setTimeout(()=>location.reload(),1200); }
+      catch(err){ say((err&&err.message)||'The backup could not be restored. Nothing was changed.','bad'); }
+    }); }});
+  return h('div',{class:'panel'},h('h2',{},'Backup'),
+    h('div',{class:'row'},
+      h('a',{class:'btn',id:'backup-download',href:'/api/backup',download:'label-press-backup-'+now.getFullYear()+'-'+two(now.getMonth()+1)+'-'+two(now.getDate())+'.zip'},'Download a backup'),
+      h('button',{id:'backup-restore',onclick:()=>file.click()},'Restore from a backup')),
+    file,note);
+}
+
+const SCOPES='read_orders,read_products,read_customers,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders';
+function copyable(text){
+  const btn=h('button',{class:'ghost',onclick:()=>{ navigator.clipboard.writeText(text).then(()=>{btn.textContent='Copied';setTimeout(()=>btn.textContent='Copy',1500);},()=>{btn.textContent='Select the text and copy it';}); }},'Copy');
+  return h('div',{class:'row'},h('code',{class:'copy',text}),btn);
+}
+function shopPanel(){
+  const host=h('div',{class:'col'},h('p',{class:'muted'},'Checking the connection…'));
+  const reload=()=>{ state.shop=null; state.shopCheck=null; state.qLevel=0; if(location.hash==='#setup') route(); };
+  const draw=()=>{
+    const st=state.shop, ck=state.shopCheck;
+    if(st.configured){
+      let armed=false;
+      const dis=h('button',{class:'danger',onclick:async()=>{ if(!armed){ armed=true; dis.textContent='Disconnect this store?'; setTimeout(()=>{armed=false;dis.textContent='Disconnect';},4000); return; } try{ await api('POST','/api/disconnect'); }catch{} state.orders=[]; reload(); loadOrders(); }},'Disconnect');
+      host.replaceChildren(...[
+        ck&&ck.error?h('div',{class:'note bad'},ck.error):h('div',{class:'note good'},'Connected to '+((ck&&ck.shopName)||st.shop)+'.'),
+        ck&&ck.missingRequired&&ck.missingRequired.length?h('div',{class:'note bad'},'This connection is not allowed to read '+ck.missingRequired.map(x=>x.replace('read_','')).join(' and ')+', so labels cannot be made yet. In the Dev Dashboard, add the scopes below to the app, release the new version, and approve the change on your store.',copyable(SCOPES)):null,
+        ck&&ck.missingOptional&&ck.missingOptional.includes('read_customers')?h('div',{class:'note'},'Customer names come from the shipping address because this connection cannot read customers (read_customers).'):null,
+        ck&&ck.missingOptional&&ck.missingOptional.includes('read_merchant_managed_fulfillment_orders')?h('div',{class:'note'},'Pickup is guessed from orders with no shipping address because this connection cannot read fulfillment details (read_merchant_managed_fulfillment_orders).'):null,
+        ck&&ck.missingOptional&&ck.missingOptional.includes('write_merchant_managed_fulfillment_orders')?h('div',{class:'note'},'Pickup orders cannot be marked ready or picked up from here because this connection cannot change fulfillment (write_merchant_managed_fulfillment_orders).'):null,
+        h('div',{class:'row'},h('button',{onclick:()=>{ state.shopCheck=null; host.replaceChildren(h('p',{class:'muted'},'Checking the connection…')); check(); }},'Check connection'),dis)].filter(Boolean));
+      return;
+    }
+    let legacy=false; const msg=h('div',{class:'note bad',hidden:true,role:'alert'});
+    const shop=h('input',{type:'text',id:'shop',placeholder:'your-store.myshopify.com',autocomplete:'off',spellcheck:'false'});
+    const cid=h('input',{type:'text',id:'client-id',autocomplete:'off',spellcheck:'false'}), secret=h('input',{type:'password',id:'client-secret',autocomplete:'off'}), token=h('input',{type:'password',id:'legacy-token',autocomplete:'off',placeholder:'shpat_…'});
+    const idRow=h('div',{class:'col'},field('Client ID',cid),field('Client secret',secret)), tokRow=h('div',{class:'col',hidden:true},field('Admin API access token',token));
+    const toggle=h('button',{class:'ghost',onclick:()=>{ legacy=!legacy; idRow.hidden=legacy; tokRow.hidden=!legacy; toggle.textContent=legacy?'Use a Client ID and secret instead':'I already have an older access token (shpat_…)'; }},'I already have an older access token (shpat_…)');
+    const go=h('button',{class:'primary',onclick:async()=>{
+      msg.hidden=true; go.disabled=true; go.textContent='Connecting…';
+      try{ const body=legacy?{shop:shop.value,token:token.value}:{shop:shop.value,client_id:cid.value,client_secret:secret.value};
+        const r=await api('POST','/api/connect',body);
+        if(r.needsApproval){ go.textContent='Opening Shopify…'; msg.className='note'; msg.textContent='Shopify needs you to approve Label Press. Taking you there now. If Shopify shows an error about a redirect address, go back and check step 3.'; msg.hidden=false; setTimeout(()=>{ location.href=r.authorizeUrl; },900); return; }
+        state.shop=null; state.shopCheck=r; state.qLevel=0; state.orders=[]; loadOrders(); if(location.hash==='#setup') route();
+      }catch(e){ msg.textContent=(e&&e.message)||'Could not connect.'; msg.hidden=false; go.disabled=false; go.textContent='Connect'; }
+    }},'Connect');
+    host.replaceChildren(
+      h('ol',{class:'steps'},
+        h('li',{},'Open the ',h('a',{href:'https://dev.shopify.com',target:'_blank',rel:'noopener'},'Shopify Dev Dashboard'),' signed in as the owner of your store. Click Apps, then Create app, choose Start from Dev Dashboard, name it Label Press, and click Create.'),
+        h('li',{},'On the Versions page, paste this as the App URL:',copyable(st.appUrl||'http://127.0.0.1:8737/')),
+        h('li',{},'Still on Versions, add this under Redirect URLs:',copyable(st.redirectUri||'http://127.0.0.1:8737/auth/callback')),
+        h('li',{},'Add these under Scopes, then click Release:',copyable(SCOPES)),
+        h('li',{},'Open the app and click Install app on the Installs card. Pick your store and click Install.'),
+        h('li',{},'Open the app\'s Settings. Copy the Client ID and Client secret from the Credentials card and paste them below. If Shopify then asks you to approve Label Press, click the approve button.')),
+      field('Your store address',shop),idRow,tokRow,msg,
+      h('div',{class:'row'},go,toggle));
+  };
+  const check=()=>api('GET','/api/check').then(r=>{state.shopCheck=r;draw();},e=>{state.shopCheck={error:e.message};draw();});
+  api('GET','/api/status').then(st=>{ state.shop=st; draw(); if(st.configured&&!state.shopCheck) check(); },e=>{ host.replaceChildren(h('div',{class:'note bad'},e.message)); });
+  return host;
+}
+
+function route(){
+  if(!state.ready) return;
+  const r=({'#designs':()=>viewDesigns('label'),'#slips':()=>viewDesigns('slip'),'#products':viewProducts,'#setup':viewSetup})[location.hash]||viewPrint;
+  const cur=r===viewPrint?'#print':location.hash; stageRedraw=null; stageDelete=null; stageUndo=null; undoSync=null;
+  for(const a of document.querySelectorAll('#nav a')) a.getAttribute('href')===cur?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  view.replaceChildren(...r().filter(Boolean)); saveStatus();
+}
+window.addEventListener('hashchange',()=>{ state.log=null; state.printOpen=false; route(); });
+// The Print list closes on a press anywhere else, or Escape. It is taken off the page as it is, without drawing the
+// tab again, so the press that closed it still lands on whatever was pressed.
+function closePrintMenu(){ if(!state.printOpen) return; state.printOpen=false; const m=document.getElementById('print-menu'), b=document.getElementById('print-open'); if(m) m.remove(); if(b) b.setAttribute('aria-expanded','false'); }
+document.addEventListener('pointerdown',e=>{ if(state.printOpen&&!(e.target.closest&&e.target.closest('#print-wrap'))) closePrintMenu(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&state.printOpen&&!document.querySelector('dialog[open]')){ closePrintMenu(); const b=document.getElementById('print-open'); if(b) b.focus(); } });
+// A label drawn before its font finished downloading is drawn again when the font arrives.
+let fontTimer=0;
+if(document.fonts) document.fonts.addEventListener('loadingdone',()=>{ boldCache.clear(); clearTimeout(fontTimer); fontTimer=setTimeout(()=>{
+  if(stageRedraw) stageRedraw(); else if(!state.busy&&(location.hash===''||location.hash==='#print')) route(); },150); });
+
+// ---------- start ----------
+(async()=>{
+  // Asked first, so a browser that has not given the password sees only the password screen.
+  let st={}; try{ st=await api('GET','/api/status'); }catch{}
+  if(document.body.classList.contains('locked')) return;
+  state.hasPassword=!!st.password;
+  await loadStore(); if(document.body.classList.contains('locked')) return;
+  state.ready=true; paintBrand(); route();
+  loadOrders();
+})();
+</script>
+</body>
+</html>
