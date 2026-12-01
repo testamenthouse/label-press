@@ -7,6 +7,26 @@ Prints a label for every bag in your Shopify orders, on your own label printer, 
 > **Label Press is for your own network only.**
 > Run it on a Raspberry Pi or a computer in your shop or home, and open it from there. Do not put it on a web host, a cloud server, or anything else people can reach from the internet, and do not forward a port to it from your router. It was not built to be safe there: nothing it sends is encrypted, it has one shared password at most, and it keeps your Shopify connection in a plain file.
 
+## Easy start on a Mac
+
+The quickest way to try Label Press. About ten minutes, most of it waiting.
+
+1. **Install [Docker Desktop](https://www.docker.com/products/docker-desktop/)** and open it. Wait until it says it is running. It is free for small businesses.
+2. **Download Label Press.** On this page click the green **Code** button, then **Download ZIP**. Double-click the ZIP in your Downloads folder to unzip it.
+3. **Open Terminal** (press Command+Space, type `Terminal`, press Return). Type `cd` and a space, drag the unzipped Label Press folder from Finder into the Terminal window, and press Return.
+4. **Start it.** Paste this and press Return:
+
+   ```
+   docker compose up -d
+   ```
+
+   The first time takes a minute or two.
+5. **Open [http://127.0.0.1:8737](http://127.0.0.1:8737)** in your web browser and bookmark it.
+
+That is it. From now on Label Press starts by itself whenever Docker Desktop is open, and your bookmark brings it back. Next: [connect your Shopify store](#connect-your-shopify-store).
+
+Run this way, only this Mac can open Label Press. When you want it always on and open to everyone in your shop, [put it on a Raspberry Pi](#set-it-up-on-a-raspberry-pi-recommended): download a backup from Setup on the Mac, restore it on the Pi, and connect Shopify there.
+
 ## What it does
 
 - **One label per bag.** Each label is filled in from the order: the coffee, grind and size, the customer's name, the order number, "Bag 2 of 5", today's date, the note they left at checkout.
@@ -47,7 +67,7 @@ Apart from marking a pickup order ready or picked up, Label Press only reads fro
 - A label printer. A receipt printer for packing slips is optional.
 - Somewhere to run it, on the same network as your printers:
   - **A Raspberry Pi 4 or later (recommended).** It is always on, everyone on your network can open Label Press from their own computer, and Label Press can look for your printers itself.
-  - **Or your own computer, with Docker.** Good for trying it out. Only that computer can open it, and only while Docker is running.
+  - **Or your own computer, with Docker.** Good for trying it out; on a Mac, see [Easy start on a Mac](#easy-start-on-a-mac). Only that computer can open it, and only while Docker is running.
 
 ## Set it up on a Raspberry Pi (recommended)
 
@@ -90,21 +110,13 @@ Your designs, settings and Shopify connection are kept.
 
 ## Or run it on your own computer
 
-1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), open it, and wait until it says it is running. It is free for small businesses.
-2. Download Label Press: on this page click the green **Code** button, then **Download ZIP**, and unzip it anywhere on your computer.
-3. Open a terminal in that folder. On a Mac: right-click the folder in Finder, then choose **New Terminal at Folder**.
-4. Type this and press Return:
+On a Mac, follow [Easy start on a Mac](#easy-start-on-a-mac) at the top. On Windows or Linux the steps are the same, with one difference: open your terminal in the unzipped folder your own way. On Windows, open the folder in File Explorer, right-click an empty part of it, and choose **Open in Terminal**.
 
-   ```
-   docker compose up -d
-   ```
+Whichever computer it is:
 
-   The first time takes a minute or two.
-5. Open **http://127.0.0.1:8737** in your web browser and bookmark it.
-
-You only do this once. After that, Label Press starts by itself whenever Docker Desktop is open.
-
-**To update:** replace everything in the folder except `data`, then type `docker compose up -d --build`. **To stop it:** `docker compose down`.
+- **To update:** replace everything in the folder except `data`, then type `docker compose up -d --build`.
+- **To stop it:** type `docker compose down`. `docker compose up -d` starts it again.
+- Only that computer can open Label Press, and only while Docker Desktop is running.
 
 ## Connect your Shopify store
 
